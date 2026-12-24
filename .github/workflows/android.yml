@@ -1,0 +1,114 @@
+# Genera onlyme.apk firmado, lo prueba en un emulador y, si se pide, lo publica en Releases.
+# Necesita los secretos ANDROID_KEYSTORE (PKCS12 en base64) y ANDROID_KEYSTORE_PASS (ver README.md).
+name: Compilar Android
+on:
+  workflow_dispatch:
+    inputs:
+      publicar:
+        description: Publicar el APK en Releases
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  revisar:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm test && npx expo lint
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v6
+      - run: npm ci
+      - run: npx expo prebuild --platform android
+      - name: Compilar
+        working-directory: android
+        run: ./gradlew :app:assembleRelease --console=plain -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+      - name: Firmar
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          PASS: ${{ secrets.ANDROID_KEYSTORE_PASS }}
+        run: |
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/3[5-9].* | sort -V | tail -1)
+          echo "$ANDROID_KEYSTORE" | base64 -d > "$RUNNER_TEMP/llave.p12"
+          "$tools/apksigner" sign --ks "$RUNNER_TEMP/llave.p12" --ks-type PKCS12 --ks-pass env:PASS \
+            --out onlyme.apk android/app/build/outputs/apk/release/app-release.apk
+          rm "$RUNNER_TEMP/llave.p12"
+          "$tools/apksigner" verify --print-certs onlyme.apk | tee firma.txt
+          ! grep -q "CN=Android Debug" firma.txt
+          "$tools/zipalign" -c -P 16 4 onlyme.apk
+          "$tools/aapt2" dump badging onlyme.apk | grep -E "^package|sdkVersion|targetSdk|uses-permission|application-label:|native-code"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: onlyme-apk
+          path: onlyme.apk
+          if-no-files-found: error
+  probar:
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: onlyme-apk
+      - name: Activar KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Instalar Maestro
+        run: |
+          curl -fsSL https://github.com/mobile-dev-inc/maestro/releases/download/cli-2.14.0/maestro.zip -o "$RUNNER_TEMP/maestro.zip"
+          unzip -q "$RUNNER_TEMP/maestro.zip" -d "$HOME"
+          echo "$HOME/maestro/bin" >> "$GITHUB_PATH"
+      - uses: ReactiveCircus/android-emulator-runner@v2
+        env:
+          MAESTRO_CLI_NO_ANALYTICS: 1
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back none
+          script: bash pruebas/android.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: prueba-android
+          path: capturas
+  publicar:
+    if: inputs.publicar
+    needs: [revisar, probar]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with:
+          name: onlyme-apk
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          v=$(node -p "require('./app.json').expo.version")
+          c=$(node -p "require('./app.json').expo.android.versionCode")
+          gh release create "android-v$v-$c" onlyme.apk --target "$GITHUB_SHA" --title "onlyme $v para Android" \
+            --notes "Descarga **onlyme.apk** en tu teléfono Android y ábrelo para instalarlo. SHA-256: $(sha256sum onlyme.apk | cut -d' ' -f1)"

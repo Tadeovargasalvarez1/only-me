@@ -1,0 +1,81 @@
+appId: com.forma85.app
+---
+- launchApp:
+    clearState: true
+    permissions: { notifications: unset }
+- extendedWaitUntil: { visible: "Hola, esto es onlyme", timeout: 60000 }
+- waitForAnimationToEnd: { timeout: 3000 }
+- takeScreenshot: 01-bienvenida
+- assertVisible: "¿Dónde entrenas?"
+- tapOn: "Continuar"
+- scrollUntilVisible: { element: "Nombre", centerElement: true }
+- tapOn: "Cómo quieres que te salude"
+- inputText: "Prueba"
+- takeScreenshot: 02-teclado
+- hideKeyboard
+- tapOn: "Continuar"
+- tapOn: "Entendido"
+- tapOn: "Activar recordatorios"
+- tapOn: { text: "Allow|Permitir", optional: true }
+- extendedWaitUntil: { visible: "Tu día", timeout: 20000 }
+- takeScreenshot: 03-hoy
+- tapOn: "Comida"
+- assertVisible: "Alimentación"
+- waitForAnimationToEnd
+- tapOn: "Sumar 250 mililitros"
+- assertVisible: "0,25 de .*"
+- takeScreenshot: 04-comida
+- tapOn: "Registrar comida"
+- waitForAnimationToEnd
+- takeScreenshot: 05-registrar-comida
+- back
+- tapOn: "Progreso"
+- waitForAnimationToEnd
+- tapOn: "Registrar peso"
+- waitForAnimationToEnd
+- inputText: "97"
+- takeScreenshot: 06-peso
+- tapOn: "Guardar"
+- waitForAnimationToEnd
+- takeScreenshot: 07-progreso
+- tapOn: "Perfil"
+- waitForAnimationToEnd
+- takeScreenshot: 08-perfil
+- tapOn: "Recordatorios.*"
+- waitForAnimationToEnd
+- takeScreenshot: 09-recordatorios
+- tapOn: { text: ".*[0-2][0-9]:[0-5][0-9]", index: 0 }
+- waitForAnimationToEnd
+- takeScreenshot: 10-hora
+- back
+- back
+- tapOn: "Entreno"
+- waitForAnimationToEnd
+- takeScreenshot: 11-entreno
+- tapOn: "Sentadilla goblet.*|Peso muerto rumano.*"
+- waitForAnimationToEnd
+- takeScreenshot: 12-ejercicio
+- back
+- scrollUntilVisible: { element: "Perder grasa y ganar músculo.*", direction: UP }
+- tapOn: "Perder grasa y ganar músculo.*"
+- waitForAnimationToEnd
+- tapOn: "Gimnasio"
+- scrollUntilVisible: { element: "Ganar músculo\\. Si.*", centerElement: true }
+- tapOn: "Ganar músculo\\. Si.*"
+- waitForAnimationToEnd
+- takeScreenshot: 12b-objetivo
+- tapOn: "Usar este plan"
+- waitForAnimationToEnd
+- assertVisible: "Ganar músculo.*"
+- takeScreenshot: 12c-gimnasio
+- scrollUntilVisible: { element: "Empezar Rutina .*" }
+- tapOn: "Empezar Rutina .*"
+- waitForAnimationToEnd
+- takeScreenshot: 13-antes
+- stopApp
+- launchApp
+- extendedWaitUntil: { visible: "Tu día", timeout: 30000 }
+- waitForAnimationToEnd
+- tapOn: "Comida"
+- assertVisible: "0,25 de .*"
+- takeScreenshot: 14-conserva

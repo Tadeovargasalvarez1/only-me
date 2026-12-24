@@ -1,0 +1,52 @@
+// Genera dist-web/ y su service worker, que guarda todos los archivos para abrir la app sin conexión.
+import { execSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+
+const OUT = 'dist-web';
+rmSync(OUT, { recursive: true, force: true });
+execSync(`npx expo export -p web --output-dir ${OUT}`, { stdio: 'inherit' });
+
+const files = readdirSync(OUT, { recursive: true, withFileTypes: true })
+  .filter((f) => f.isFile() && f.name !== 'metadata.json')
+  .map((f) => `${f.parentPath}/${f.name}`.replaceAll('\\', '/').slice(OUT.length))
+  .sort();
+const hash = createHash('sha256');
+for (const f of files) hash.update(f).update(readFileSync(OUT + f));
+// La misma forma que usa el navegador al pedirlos: encodeURI cambiaría los corchetes de [id].
+const urls = files.map((f) => new URL(f, 'http://x').pathname);
+
+writeFileSync(`${OUT}/sw.js`, `const CACHE = 'forma85-${hash.digest('hex').slice(0, 12)}';
+const FILES = ${JSON.stringify(urls)};
+// Sin skipWaiting: una versión nueva entra al cerrar y volver a abrir, nunca a mitad de un entrenamiento.
+self.addEventListener('install', (e) => e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' }))))));
+self.addEventListener('activate', (e) => e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k.startsWith('forma85-') && k !== CACHE).map((k) => caches.delete(k)))).then(() => self.clients.claim())));
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
+  const wanted = e.request.mode === 'navigate' ? '/index.html' : e.request;
+  e.respondWith(caches.open(CACHE).then((c) => c.match(wanted, { ignoreSearch: true })).then((r) => r ?? fetch(e.request)));
+});
+// El mini PC solo manda una hora; el texto se busca aquí, en la lista que dejó la app (notifications.web.ts).
+// iOS retira el permiso si llega un push y no se muestra nada: siempre hay un texto de reserva.
+async function show(data) {
+  let found = [];
+  try {
+    const { at } = data.json();
+    const saved = await caches.match('/avisos-locales.json', { cacheName: 'avisos-locales' });
+    found = (await saved.json()).filter((a) => a.at === at);
+  } catch {}
+  if (!found.length) found = [{ title: 'onlyme', body: 'Tienes un recordatorio.', url: '/' }];
+  await Promise.all(found.map((a) => self.registration.showNotification(a.title, { body: a.body, icon: '/icono-512.png', lang: 'es', data: { url: a.url } })));
+}
+self.addEventListener('push', (e) => e.waitUntil(show(e.data)));
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  const url = new URL(e.notification.data.url, location.origin);
+  e.waitUntil(self.clients.matchAll({ type: 'window' }).then(([open]) => {
+    if (!open) return self.clients.openWindow(url.href);
+    open.postMessage({ ruta: url.pathname + url.search });
+    return open.focus();
+  }));
+});
+`);
+console.log(`${files.length} archivos listos en ${OUT}/`);

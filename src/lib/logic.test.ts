@@ -1,0 +1,171 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { addDays, clock, longDate, mondayOf } from './dates.ts';
+import { EXERCISES, exerciseById } from './exercises.ts';
+import { durationLabel, nextWeight, planFor, routineMinutes, sessionMinutes, setsFor, weekPlan } from './plan.ts';
+import { defaultProfile, formFromProfile, parseDecimal, parseDumbbells, validateProfile } from './profile.ts';
+import { FOCUS, FOCUS_IDS, PLACES, planKey, programOf, routineExercises, routineWith } from './programs.ts';
+import { kgLeft, milestones, progressFraction, weightSummary } from './progress.ts';
+import { recurring, upcomingAll, upcomingTraining } from './reminders.ts';
+
+const START = '2026-12-23'; // miércoles
+const P = defaultProfile(START);
+
+test('calendario: semana 1 es A-B-A y la siguiente B-A-B', () => {
+  const kinds = (d: string) => weekPlan(d, P).map((x) => x.plan.kind);
+  assert.deepEqual(kinds(START), ['A', 'caminata', 'B', 'caminata', 'A', 'caminata', 'descanso']);
+  assert.deepEqual(kinds(addDays(START, 7)), ['B', 'caminata', 'A', 'caminata', 'B', 'caminata', 'descanso']);
+  assert.deepEqual(kinds(addDays(START, 14)), kinds(START));
+  assert.deepEqual(planFor('2026-12-26', P), { kind: 'caminata', title: 'Caminata', minutes: [30, 40] });
+});
+
+test('fechas locales y cambio de año', () => {
+  assert.equal(addDays('2026-12-31', 1), '2027-01-01');
+  assert.equal(mondayOf('2026-12-27'), '2026-12-21');
+  assert.equal(longDate(START), 'Miércoles 23 de diciembre');
+  assert.equal(clock(125), '2:05');
+});
+
+test('series según nivel y sesión adaptada', () => {
+  const press = EXERCISES.find((e) => e.id === 'press-hombros')!;
+  assert.equal(setsFor(press, 'principiante', false), 2);
+  assert.equal(setsFor(press, 'principiante', true), 1);
+  assert.equal(setsFor(press, 'intermedio', false), 3);
+  assert.equal(setsFor({ ...press, sets: 1 }, 'principiante', true), 1);
+  assert.ok(routineMinutes('A', P, true) < routineMinutes('A', P));
+});
+
+test('duración: una sesión olvidada no cuenta horas de más', () => {
+  const min = 60_000;
+  assert.equal(sessionMinutes(0, 30 * min, 32 * min), 32);
+  assert.equal(sessionMinutes(0, 30 * min, 600 * min), 30);
+});
+
+test('progreso al bajar de peso', () => {
+  assert.equal(progressFraction(80, 70, 80), 0);
+  assert.equal(progressFraction(80, 70, 75), 0.5);
+  assert.equal(progressFraction(80, 70, 69), 1);
+  assert.equal(progressFraction(80, 70, 83), 0);
+});
+
+test('objetivos: sin registros no hay nada alcanzado', () => {
+  const base = { startKg: 80, goalKg: 70, weights: [], strength: [], walks: [], proteinDays: [], waterDays: [] };
+  assert.ok(milestones(base).every((m) => m.date === null));
+  const m = milestones({ ...base, weights: [{ date: '2027-01-01', value: 78 }, { date: '2027-02-01', value: 74.8 }], strength: ['2026-12-23'] });
+  assert.equal(m.find((x) => x.id === 'peso-75')?.date, '2027-02-01');
+  assert.equal(m.find((x) => x.id === 'fuerza-1')?.date, '2026-12-23');
+  assert.equal(m.find((x) => x.id === 'objetivo')?.date, null);
+});
+
+test('validación de formularios', () => {
+  assert.equal(parseDecimal('97,5'), 97.5);
+  assert.equal(parseDecimal('abc'), null);
+  assert.equal(parseDecimal('-3'), null);
+  assert.deepEqual(parseDumbbells('10, 5 7,5'), [5, 7.5, 10]);
+  assert.deepEqual(parseDumbbells(''), []);
+  assert.equal(parseDumbbells('5 x'), null);
+  const form = formFromProfile({ ...defaultProfile(START), dumbbells: [5, 7.5] });
+  assert.deepEqual(validateProfile(form).errors, {});
+  assert.deepEqual(validateProfile(form).values.dumbbells, [5, 7.5]);
+  assert.ok(validateProfile({ ...form, goalKg: '99' }).errors.goalKg);
+  assert.ok(validateProfile({ ...form, goalKg: '40' }).errors.goalKg);
+  assert.ok(validateProfile({ ...form, proteinMax: '100' }).errors.proteinMax);
+});
+
+test('recordatorios: solo futuros, sin domingos y sin lo ya hecho hoy', () => {
+  const p = defaultProfile(START);
+  const now = new Date(2026, 11, 23, 9, 0);
+  const list = upcomingTraining(p, now, false);
+  assert.equal(list[0].title, 'Hoy toca Rutina B');
+  assert.equal(list.length, 24);
+  assert.ok(list.every((n) => n.date > now && n.date.getDay() !== 0));
+  assert.ok(upcomingTraining(p, now, true)[0].title.includes('caminar'));
+  assert.equal(upcomingTraining(p, new Date(2026, 11, 23, 19, 0), false).length, 23);
+});
+
+test('el peso avanza por las mancuernas disponibles', () => {
+  assert.equal(nextWeight(null, 1, [5, 7.5, 10]), 5);
+  assert.equal(nextWeight(7.5, 1, [5, 7.5, 10]), 10);
+  assert.equal(nextWeight(10, 1, [5, 7.5, 10]), 10);
+  assert.equal(nextWeight(6, -1, [5, 7.5, 10]), 5);
+  assert.equal(nextWeight(null, 1, []), 0.5);
+  assert.equal(nextWeight(0, -1, []), 0);
+});
+
+test('avisos con fecha: respeta lo apagado, el día de peso y lo ya pasado hoy', () => {
+  const p = { ...defaultProfile(START), programStart: START };
+  const now = new Date(2026, 11, 23, 14, 0); // miércoles, tras el desayuno, el almuerzo y el primer vaso
+  const list = upcomingAll(p, now, false);
+  const count = (title: string) => list.filter((n) => n.title === title).length;
+  assert.equal(count('¿Ya comiste?'), 28 * 3 - 2);
+  assert.equal(count('Revisa tu agua'), 28 * 3 - 1);
+  assert.equal(count('Registra tu peso'), 4);
+  assert.ok(list.filter((n) => n.title === 'Registra tu peso').every((n) => n.date.getDay() === 1 && n.date.getHours() === 7));
+  assert.ok(list.every((n, i) => n.date > now && (i === 0 || n.date >= list[i - 1].date)));
+  assert.ok(list.length <= 400, 'el servidor de avisos admite 400');
+  const off = { ...p, reminders: { ...p.reminders, meals: { ...p.reminders.meals, on: false }, water: { ...p.reminders.water, on: false } } };
+  assert.deepEqual(recurring(off).map((n) => n.title), ['Registra tu peso']);
+});
+
+test('el plan de siempre no cambia: mismas rutinas y mismas series', () => {
+  assert.deepEqual(routineExercises('A', P).map((e) => e.id), ['sentadilla-goblet', 'press-suelo', 'remo-mancuerna', 'press-hombros', 'plancha']);
+  assert.deepEqual(routineExercises('B', P).map((e) => e.id), ['peso-muerto-rumano', 'zancada-atras', 'curl-biceps', 'elevaciones-laterales', 'extension-triceps']);
+  assert.ok(routineExercises('A', P).every((e) => e === exerciseById(e.id)));
+  assert.deepEqual(programOf(null, 'principiante'), { place: 'casa', focus: 'recomponer', level: 'principiante' });
+  assert.deepEqual(programOf(planKey({ place: 'gym', focus: 'fuerza', level: 'avanzado' }), 'avanzado'), { place: 'gym', focus: 'fuerza', level: 'avanzado' });
+});
+
+test('los 18 planes son válidos: equipo disponible, sin repetidos, duración razonable', () => {
+  const allowed = { casa: ['cuerpo', 'mancuernas'], libre: ['cuerpo'], gym: ['cuerpo', 'mancuernas', 'gym'] };
+  const used = new Set<string>();
+  for (const { id: place } of PLACES) for (const focus of FOCUS_IDS) for (const level of ['principiante', 'intermedio', 'avanzado'] as const) for (const r of ['A', 'B'] as const) {
+    const list = routineExercises(r, { place, focus, level });
+    const name = `${place} ${focus} ${level} ${r}`;
+    assert.ok(list.length >= 4 && new Set(list.map((e) => e.id)).size === list.length, name);
+    for (const e of list) {
+      used.add(e.id);
+      assert.ok(allowed[place].includes(e.gear), `${name}: ${e.id}`);
+      assert.ok(e.repsMin <= e.repsMax && setsFor(e, level, false) >= 2, `${name}: ${e.id}`);
+    }
+    const min = routineMinutes(r, { place, focus, level });
+    assert.ok(min >= 12 && min <= 85, `${name}: ${min} min`);
+  }
+  assert.deepEqual(EXERCISES.filter((e) => !used.has(e.id)).map((e) => e.id), [], 'todos los ejercicios están en algún plan');
+  assert.equal(routineWith('press-banca', { place: 'casa', focus: 'musculo', level: 'principiante' }), undefined);
+  assert.equal(routineWith('peso-muerto', { place: 'gym', focus: 'fuerza', level: 'principiante' }), 'B');
+});
+
+test('semanas por objetivo: alternan A y B y descansan el domingo', () => {
+  const kinds = (focus: keyof typeof FOCUS, d: string) => weekPlan(d, { programStart: START, focus }).map((x) => x.plan.kind[0]).join('');
+  assert.equal(kinds('musculo', START), 'ABcABcd');
+  assert.equal(kinds('musculo', addDays(START, 7)), 'ABcABcd');
+  assert.equal(kinds('fuerza', START), 'AdBdAcd');
+  assert.equal(kinds('fuerza', addDays(START, 7)), 'BdAdBcd');
+  assert.equal(kinds('recomponer', addDays(START, -7)), 'BcAcBcd');
+  assert.ok(FOCUS_IDS.every((f) => FOCUS[f].week.length === 7 && FOCUS[f].week[0] === null));
+  assert.equal(durationLabel(planFor('2026-12-22', { programStart: START, focus: 'grasa' }), P), '40-50 min');
+});
+
+test('ganar músculo llega a unas 10 series semanales de empuje, espalda y piernas', () => {
+  for (const place of ['casa', 'gym'] as const) {
+    const p = { place, focus: 'musculo', level: 'principiante' } as const;
+    const weekly = (g: string) => 2 * (['A', 'B'] as const).flatMap((r) => routineExercises(r, p)).filter((e) => e.group === g).reduce((n, e) => n + setsFor(e, 'principiante', false), 0);
+    for (const g of ['empuje', 'espalda', 'piernas']) assert.ok(weekly(g) >= 10, `${place} ${g}: ${weekly(g)}`);
+  }
+});
+
+test('peso: también sirve para subir o mantenerse', () => {
+  assert.equal(progressFraction(60, 66, 63), 0.5);
+  assert.equal(progressFraction(60, 66, 59), 0);
+  assert.equal(kgLeft(60, 66, 63), 3);
+  assert.equal(kgLeft(80, 70, 75), 5);
+  assert.equal(weightSummary(80, 70, 75), 'Has bajado 5 kg, el 50 % del camino.');
+  assert.equal(weightSummary(60, 66, 63), 'Has subido 3 kg, el 50 % del camino.');
+  assert.ok(weightSummary(60, 66, 59).startsWith('Estás 1 kg por debajo'));
+  const up = milestones({ startKg: 60, goalKg: 66, weights: [{ date: '2027-01-01', value: 61 }, { date: '2027-02-01', value: 66 }], strength: [], walks: [], proteinDays: [], waterDays: [] });
+  assert.equal(up.find((m) => m.id === 'objetivo')?.date, '2027-02-01');
+  const form = formFromProfile({ ...P, goalKg: 100 });
+  assert.ok(validateProfile(form).errors.goalKg);
+  assert.deepEqual(validateProfile(form, false).errors, {});
+  assert.equal(nextWeight(40, 1, [], 2.5), 42.5);
+});

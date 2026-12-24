@@ -1,0 +1,9 @@
+// Windows no admite rutas de más de 260 caracteres y las librerías nativas las superan:
+// los archivos intermedios de C++ van a una carpeta corta.
+allprojects { p ->
+  ['com.android.library', 'com.android.application'].each { id ->
+    p.plugins.withId(id) {
+      p.android.externalNativeBuild.cmake.buildStagingDirectory = new File('C:/o/x/' + p.name.replace('react-native-', ''))
+    }
+  }
+}

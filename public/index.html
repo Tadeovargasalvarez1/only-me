@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>%WEB_TITLE%</title>
+    <meta name="theme-color" content="#000000" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="onlyme" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="apple-touch-icon" href="/icono-180.png" />
+    <style id="expo-reset">
+      html, body { height: 100%; background: #000; }
+      /* Comportamiento de app: sin rebote de página, destello al tocar ni selección de textos. */
+      body { overflow: hidden; overscroll-behavior: none; -webkit-tap-highlight-color: transparent; -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+      input, textarea { -webkit-user-select: text; user-select: text; }
+      /* Sin el recuadro azul del navegador. Los campos marcan el foco con su borde; con teclado físico, los botones usan el verde de la app. */
+      :focus { outline: none; }
+      @media (hover: hover) { :focus-visible:not(input, textarea) { outline: 2px solid #B4DDAC; outline-offset: 2px; } }
+      ::selection { background: rgba(180, 221, 172, 0.35); }
+      #root { display: flex; height: 100%; flex: 1; }
+    </style>
+  </head>
+  <body>
+    <noscript>onlyme necesita JavaScript para funcionar.</noscript>
+    <div id="root"></div>
+  </body>
+</html>

@@ -1,0 +1,43 @@
+# Genera Forma85.ipa sin firmar. Se firma después, al instalarla (ver README.md).
+name: Compilar iOS
+on: workflow_dispatch
+permissions:
+  contents: read
+jobs:
+  ipa:
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - run: npx expo prebuild --platform ios
+      - name: Compilar
+        run: |
+          set -o pipefail
+          workspace=$(ls -d ios/*.xcworkspace)
+          scheme=$(basename "$workspace" .xcworkspace)
+          xcodebuild -workspace "$workspace" -scheme "$scheme" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO | tee xcodebuild.log | grep -E '^(\*\*|.*error:)'
+      - name: Empaquetar
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          test -f Payload/*.app/main.jsbundle
+          zip -qry Forma85.ipa Payload
+      - uses: actions/upload-artifact@v7
+        with:
+          name: Forma85
+          path: Forma85.ipa
+          if-no-files-found: error
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: registro
+          path: xcodebuild.log
+          if-no-files-found: ignore
