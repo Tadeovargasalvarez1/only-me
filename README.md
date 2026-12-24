@@ -18,9 +18,7 @@ bash scripts/publicar-web.sh
 
 ### Versión con recordatorios, en un servidor propio
 
-La sirve tu mini PC y solo se puede abrir desde tu red Tailscale:
-
-La dirección está en `.servidor.local`, que no se sube al repositorio.
+**Ahora mismo no está montada en ningún sitio.** Es opcional, solo para tener recordatorios en iPhone. Usa un servidor propio con Docker (aquí, «mini PC»), dentro de una red Tailscale, en `~/forma85`. Su dirección va en `.servidor.local`, que no se sube al repositorio.
 
 1. En el iPhone, enciende **Tailscale**.
 2. Abre la dirección en **Safari** (no en modo privado).
@@ -52,7 +50,7 @@ bash scripts/publicar.sh
 
 Necesita un archivo `.servidor.local` en la raíz con `host=usuario@equipo` y `web=https://dirección:puerto`.
 
-Por dentro conserva el nombre anterior, `forma85`: cambiarlo haría perder los datos guardados. En el mini PC está en `~/forma85`: contenedores `forma85` (la app, puerto local 8093) y `forma85-avisos` (los recordatorios), definidos en `deploy/`. Si no llegan avisos: `docker logs forma85-avisos`. Para retirarla: `docker compose down` en esa carpeta y `tailscale serve --https=8444 off`.
+Por dentro conserva el nombre anterior, `forma85`: cambiarlo haría perder los datos guardados. En el mini PC usa los contenedores `forma85` (la app, puerto local 8093) y `forma85-avisos` (los recordatorios), definidos en `deploy/`. Si no llegan avisos: `docker logs forma85-avisos`. Para retirarla: `docker compose down -v` en esa carpeta y `tailscale serve --https=8444 off`.
 
 ## 2. Instalarla en Android
 
