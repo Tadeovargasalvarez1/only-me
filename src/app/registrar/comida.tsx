@@ -71,7 +71,7 @@ export default function LogMeal() {
         <Field label="Nombre" value={name} onChangeText={setName} placeholder="Sopa de quinua con pollo" maxLength={60} error={tried ? nameError : undefined} />
         <Field label="Proteína" suffix="g" value={grams} onChangeText={setGrams} keyboardType="decimal-pad" placeholder="25" error={tried ? gramsError : undefined} />
       </Card>
-      <T v="small" color={C.muted}>Valores aproximados de alimentos ya cocidos.</T>
+      <T v="small" color={C.muted}>Valores aproximados de alimentos ya cocidos. La avena se pesa seca.</T>
     </Screen>
   );
 }

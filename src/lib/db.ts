@@ -146,6 +146,10 @@ export function saveSet(sessionId: number, exerciseId: string, setNo: number, re
   write('INSERT OR REPLACE INTO sets (session_id, exercise_id, set_no, reps, kg, done_at) VALUES (?, ?, ?, ?, ?, ?)', [sessionId, exerciseId, setNo, reps, kg, Date.now()]);
 }
 
+/** Cuántas series de estos ejercicios se registraron desde una fecha. */
+export const setsSince = (from: DayKey, exercises: string[]) =>
+  first<{ n: number }>(`SELECT COUNT(*) AS n FROM sets t JOIN sessions s ON s.id = t.session_id WHERE s.date >= ? AND t.exercise_id IN (${exercises.map(() => '?').join(',')})`, [from, ...exercises])!.n;
+
 export const removeSet = (sessionId: number, exerciseId: string, setNo: number) =>
   write('DELETE FROM sets WHERE session_id = ? AND exercise_id = ? AND set_no = ?', [sessionId, exerciseId, setNo]);
 

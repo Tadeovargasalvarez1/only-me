@@ -1,35 +1,53 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
+import { View } from 'react-native';
 import { Rise, Segmented } from '@/components/motion';
 import { C } from '@/components/theme';
 import { ExerciseRow } from '@/components/training';
-import { Button, Card, Heading, ListRow, Screen, T } from '@/components/ui';
-import { capitalize, DAYS, fromKey } from '@/lib/dates';
-import { useProfile, useToday } from '@/lib/db';
-import { repsLabel, type RoutineId } from '@/lib/exercises';
+import { Button, Card, Chip, haptic, Heading, ListRow, Screen, T } from '@/components/ui';
+import { capitalize, DAYS, fromKey, mondayOf } from '@/lib/dates';
+import { setsSince, useDb, useProfile, useToday } from '@/lib/db';
+import { repsLabel, type MuscleId, type RoutineId } from '@/lib/exercises';
 import { durationLabel, planFor, routineMinutes, setsFor, weekPlan } from '@/lib/plan';
-import { FOCUS, PLACES, routineExercises } from '@/lib/programs';
+import { exercisesFor, FOCUS, MUSCLE_IDS, MUSCLE_TIPS, MUSCLES, PLACES, routineExercises, strengthTitle } from '@/lib/programs';
 
 export default function Training() {
   const p = useProfile();
   const today = useToday();
   const plan = planFor(today, p);
-  const [picked, setPicked] = useState<RoutineId | null>(null);
-  const routine = picked ?? (plan.kind === 'B' ? 'B' : 'A');
+  const [picked, setPicked] = useState<RoutineId | 'musculo' | null>(null);
+  const [muscle, setMuscle] = useState<MuscleId>('pecho');
+  const tab = picked ?? (plan.kind === 'B' ? 'B' : 'A');
+  const routine = tab === 'musculo' ? muscle : tab;
+  const done = useDb(() => setsSince(mondayOf(today), exercisesFor(muscle)), [today, muscle]);
+  const note = MUSCLES[muscle].note?.[p.place];
   return (
     <Screen top>
       <T v="title">Entreno</T>
       <Card style={{ paddingVertical: 4, backgroundColor: C.sageSoft }}>
         <ListRow icon="flag" iconBg={C.card} title={FOCUS[p.focus].name} detail={`${PLACES.find((x) => x.id === p.place)!.label}. Toca para cambiar tu objetivo`} onPress={() => router.push('/objetivo')} last />
       </Card>
-      <Segmented options={[{ id: 'A', label: 'Rutina A' }, { id: 'B', label: 'Rutina B' }]} value={routine} onChange={setPicked} />
+      <Segmented options={[{ id: 'A', label: 'Rutina A' }, { id: 'B', label: 'Rutina B' }, { id: 'musculo', label: 'Por músculo' }]} value={tab} onChange={setPicked} />
+      {tab === 'musculo' && (
+        <>
+          <T v="heading">¿Qué quieres trabajar más?</T>
+          <View accessibilityRole="radiogroup" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>{MUSCLE_IDS.map((m) => <Chip key={m} label={MUSCLES[m].name} selected={m === muscle} onPress={() => { haptic.tick(); setMuscle(m); }} />)}</View>
+          <Card>
+            <T v="strong">{done === 1 ? '1 serie' : `${done} series`} esta semana</T>
+            <T v="small" color={C.muted}>{done >= 10 ? 'Ya tienes un buen volumen. Suma más solo si te recuperas bien.' : 'Una buena referencia son unas 10 por semana, contando tus rutinas.'}</T>
+          </Card>
+          {p.level === 'principiante' && <T v="small" color={C.clay}>Pensado para quien ya entrena hace unos meses. Si empiezas, con las Rutinas A y B trabajas todo el cuerpo.</T>}
+          {note && <T v="small" color={C.muted}>{note}</T>}
+        </>
+      )}
       <T color={C.muted}>{routineMinutes(routine, p)} min con calentamiento. Nivel {p.level}.</T>
 
       {routineExercises(routine, p).map((e, i) => (
         <LayoutAnimationConfig key={i} skipEntering><Rise key={e.id} i={i}><ExerciseRow exercise={e} detail={`${setsFor(e, p.level, false)} × ${repsLabel(e)}`} /></Rise></LayoutAnimationConfig>
       ))}
-      <Button icon="play" label={`Empezar Rutina ${routine}`} onPress={() => router.push(`/sesion?kind=${routine}`)} />
+      <Button icon="play" label={tab === 'musculo' ? `Empezar sesión de ${MUSCLES[muscle].name.toLowerCase()}` : `Empezar ${strengthTitle(routine)}`} onPress={() => router.push(`/sesion?kind=${routine}`)} />
+      {tab === 'musculo' && <><Heading>Cómo darle prioridad</Heading><Card>{MUSCLE_TIPS.map((t) => <T key={t} v="small">{t}</T>)}<Button tone="plain" label="Ver fuentes" onPress={() => router.push('/objetivo')} /></Card></>}
       <Button icon="walk" tone="soft" label="Empezar una caminata" onPress={() => router.push('/sesion?kind=caminata')} />
 
       <Button icon="dumbbell" tone="plain" label="Ver todos los ejercicios" onPress={() => router.push('/ejercicios')} />

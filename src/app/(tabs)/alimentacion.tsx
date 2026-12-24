@@ -50,6 +50,10 @@ export default function Food() {
         </Row>
       </Card>
 
+      <Card style={{ paddingVertical: 4, backgroundColor: C.sageSoft }}>
+        <ListRow icon="food" iconBg={C.card} title="¿No sabes qué comer?" detail="Ideas fáciles y baratas, con su proteína" onPress={() => router.push(`/ideas?fecha=${date}`)} last />
+      </Card>
+
       <Heading>Comidas</Heading>
       {meals.length === 0 ? (
         <Empty icon="food" title="Sin comidas este día" text="Elige alimentos de la lista o escribe el tuyo. Con la proteína es suficiente." />

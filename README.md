@@ -1,6 +1,6 @@
 # onlyme
 
-App personal de entrenamiento para iPhone y Android: planes por objetivo (perder grasa, ganar músculo, tonificar, fuerza, salud), en casa o en el gimnasio, caminatas, proteína, agua, peso y recordatorios. Todo se guarda en el teléfono, sin cuenta ni servidor.
+App personal de entrenamiento para iPhone y Android: planes por objetivo (perder grasa, ganar músculo, tonificar, fuerza, salud), en casa o en el gimnasio, sesiones por músculo, caminatas, ideas de comida baratas, proteína, agua, peso y recordatorios. Todo se guarda en el teléfono, sin cuenta ni servidor.
 
 Hecha con Expo SDK 58, React Native, TypeScript y SQLite.
 
@@ -8,7 +8,7 @@ Hecha con Expo SDK 58, React Native, TypeScript y SQLite.
 
 **https://tadeovargasalvarez1.github.io/only-me/**
 
-Ábrela en **Safari**, toca **Compartir > Añadir a pantalla de inicio** y entra desde el icono. Después funciona sin conexión. Los registros se guardan solo en ese teléfono: si borras el icono, se borran. Esta versión no envía recordatorios.
+Ábrela en **Safari**, toca **Compartir > Añadir a pantalla de inicio** y entra desde el icono. Después funciona sin conexión. Los registros se guardan solo en ese teléfono: si borras el icono, se borran.
 
 Para publicar cambios, desde Git Bash:
 
@@ -16,48 +16,32 @@ Para publicar cambios, desde Git Bash:
 bash scripts/publicar-web.sh
 ```
 
-### Versión con recordatorios, en un servidor propio
-
-**Ahora mismo no está montada en ningún sitio.** Es opcional, solo para tener recordatorios en iPhone. Usa un servidor propio con Docker (aquí, «mini PC»), dentro de una red Tailscale, en `~/forma85`. Su dirección va en `.servidor.local`, que no se sube al repositorio.
-
-1. En el iPhone, enciende **Tailscale**.
-2. Abre la dirección en **Safari** (no en modo privado).
-3. Toca **Compartir > Añadir a pantalla de inicio**.
-4. Abre onlyme desde el icono y completa tus datos **ahí**: Safari y la app instalada guardan sus datos por separado.
-
-Después funciona sin conexión y sin Tailscale; solo lo necesita para recibir versiones nuevas.
-
-- Tus registros y fotos se guardan en el iPhone. El mini PC solo entrega los archivos de la app.
-- **Si borras el icono, se borran tus registros.** Todavía no hay copia de seguridad.
-- La versión web no tiene vibración.
-
-#### Recordatorios
+### Recordatorios en iPhone
 
 Actívalos al empezar o en **Perfil > Recordatorios**, y pulsa **Enviar un aviso de prueba**. Necesitan iOS 16.4 o posterior y abrir la app desde el icono.
 
-El iPhone prepara los avisos de las próximas 4 semanas y le da al mini PC solo las horas. A cada hora, el mini PC lo despierta a través de Apple y el iPhone pone el texto. Llegan aunque Tailscale esté apagado, pero hay que abrir la app con Tailscale encendido:
+El iPhone no deja que una app web programe avisos, así que los envía un servicio pequeño en Cloudflare Workers (`avisos/`). Solo guarda las horas y el identificador que Apple da a cada teléfono; el texto lo pone el propio iPhone. Nunca recibe registros ni fotos. Los avisos se preparan para 4 semanas y se renuevan al abrir la app con internet. Si un aviso dice solo «Tienes un recordatorio», abre la app para ponerlo al día.
 
-- al menos una vez cada 4 semanas, para renovarlos;
-- después de cambiar un horario. Si entrenas sin Tailscale, puede llegarte igual el aviso de ese día.
-
-El mini PC no recibe textos, registros ni fotos. Si un aviso dice solo «Tienes un recordatorio», abre la app con Tailscale encendido para ponerlo al día.
-
-Para publicar cambios, desde Git Bash:
+Para probar y publicar el servicio:
 
 ```bash
-bash scripts/publicar.sh
+cd avisos
+npm install
+npm test
+npx wrangler login
+npm run publicar
 ```
 
-Necesita un archivo `.servidor.local` en la raíz con `host=usuario@equipo` y `web=https://dirección:puerto`.
+La primera vez, crea también su clave (se genera y se guarda sin mostrarla): `npm run clave`. Si se cambia, cada teléfono se vuelve a suscribir solo al abrir la app. La dirección del servicio está en `scripts/publicar-web.sh`.
 
-Por dentro conserva el nombre anterior, `forma85`: cambiarlo haría perder los datos guardados. En el mini PC usa los contenedores `forma85` (la app, puerto local 8093) y `forma85-avisos` (los recordatorios), definidos en `deploy/`. Si no llegan avisos: `docker logs forma85-avisos`. Para retirarla: `docker compose down -v` en esa carpeta y `tailscale serve --https=8444 off`.
+Por dentro la app conserva su nombre anterior, `forma85`: cambiarlo haría perder los datos guardados.
 
 ## 2. Instalarla en Android
 
 1. En el teléfono, abre [Releases](https://github.com/Tadeovargasalvarez1/only-me/releases).
 2. Descarga **onlyme.apk**, ábrelo y permite instalar apps de ese origen cuando Android lo pida.
 
-Necesita Android 7 o posterior y un procesador de 64 bits (arm64), como casi todos los teléfonos actuales. No usa el mini PC ni Tailscale: los registros y los recordatorios están en el teléfono. No comparte datos con la versión del iPhone, y desinstalarla borra lo registrado.
+Necesita Android 7 o posterior y un procesador de 64 bits (arm64), como casi todos los teléfonos actuales. Los registros y los recordatorios están en el teléfono. No comparte datos con la versión del iPhone, y desinstalarla borra lo registrado.
 
 Para sacar una versión nueva, sube `expo.version` y `expo.android.versionCode` en `app.json`, confirma los cambios en git y ejecuta desde Git Bash:
 

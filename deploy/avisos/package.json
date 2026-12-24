@@ -1,6 +1,0 @@
-{
-  "name": "forma85-avisos",
-  "private": true,
-  "type": "module",
-  "dependencies": { "web-push": "4.0.0" }
-}

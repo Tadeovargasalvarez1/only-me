@@ -12,7 +12,7 @@ import { DEVICE } from '@/lib/device';
 import { EXERCISES, exerciseById } from '@/lib/exercises';
 import { addPhoto } from '@/lib/photos';
 import { fmt } from '@/lib/profile';
-import { routineWith } from '@/lib/programs';
+import { routineWith, strengthTitle } from '@/lib/programs';
 import { milestones, progressFraction, weightSummary } from '@/lib/progress';
 
 type Tab = 'peso' | 'cintura' | 'fuerza';
@@ -95,7 +95,7 @@ export default function Progress() {
       <Heading>Entrenamientos</Heading>
       {history.length === 0 ? <Empty icon="dumbbell" title="Tu historial empieza hoy" text="Cada entrenamiento y caminata que completes aparecerá aquí." /> : (
         <Card style={{ paddingVertical: 4 }}>
-          {(allSessions ? history : history.slice(0, 5)).map((s, i, arr) => <ListRow key={s.id} icon={s.kind === 'caminata' ? 'walk' : 'dumbbell'} title={s.kind === 'caminata' ? 'Caminata' : `Rutina ${s.kind}`} detail={`${longDate(s.date)}, ${s.minutes} min`} last={i === arr.length - 1} onPress={() => router.push(`/historial/${s.id}`)} />)}
+          {(allSessions ? history : history.slice(0, 5)).map((s, i, arr) => <ListRow key={s.id} icon={s.kind === 'caminata' ? 'walk' : 'dumbbell'} title={s.kind === 'caminata' ? 'Caminata' : strengthTitle(s.kind)} detail={`${longDate(s.date)}, ${s.minutes} min`} last={i === arr.length - 1} onPress={() => router.push(`/historial/${s.id}`)} />)}
         </Card>
       )}
       {history.length > 5 && <Button tone="plain" label={allSessions ? 'Ver menos' : `Ver los ${history.length}`} onPress={() => setAllSessions(!allSessions)} />}

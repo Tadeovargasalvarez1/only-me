@@ -52,7 +52,7 @@ export default function ProfileScreen() {
         <ListRow icon="person" title="Medicamento informado por ti" detail={p.medication || 'Ninguno'} onPress={edit} />
         <ListRow icon="heart" title="Entrena con seguridad" detail="Cuándo parar y cuándo buscar ayuda" onPress={() => router.push('/seguridad')} last />
       </Card>
-      <T v="small" color={C.muted}>onlyme no es un dispositivo médico. {web && !process.env.EXPO_BASE_URL ? 'Tus registros se guardan solo en este iPhone. Si activas los recordatorios, tu mini PC solo conoce sus horas.' : `Todos tus datos se guardan solo en este ${DEVICE}.`}</T>
+      <T v="small" color={C.muted}>onlyme no es un dispositivo médico. {web ? 'Tus registros se guardan solo en este iPhone. Si activas los recordatorios, el servicio de avisos solo conoce sus horas.' : `Todos tus datos se guardan solo en este ${DEVICE}.`}</T>
     </Screen>
   );
 }

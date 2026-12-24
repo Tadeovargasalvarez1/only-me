@@ -9,7 +9,7 @@ import { longDate } from '@/lib/dates';
 import { deleteSession, sessionById, setsOf, useDb } from '@/lib/db';
 import { EXERCISES } from '@/lib/exercises';
 import { fmt } from '@/lib/profile';
-import { FOCUS, PLACES, programOf } from '@/lib/programs';
+import { FOCUS, isMuscle, PLACES, programOf, strengthTitle } from '@/lib/programs';
 
 export default function SessionDetail() {
   const params = useLocalSearchParams<{ id: string; nuevo?: string }>();
@@ -25,7 +25,7 @@ export default function SessionDetail() {
   return (
     <Screen footer={isNew ? <Button label="Volver a Hoy" onPress={() => router.dismissTo('/')} /> : undefined}>
       {isNew && <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 12 }}><Rings size={150} width={14} rings={[{ value: 1, color: C.accent, track: C.sageSoft }]} /><Animated.View entering={ZoomIn.delay(420).springify().duration(420).dampingRatio(0.6)} style={{ position: 'absolute' }}><Icon name="check" size={54} color={C.accent} /></Animated.View></View>}
-      <View><T v="title">{isNew ? (s.kind === 'caminata' ? 'Caminata completada' : 'Entrenamiento completado') : s.kind === 'caminata' ? 'Caminata' : `Rutina ${s.kind}`}</T><T color={C.muted}>{longDate(s.date)}{s.adapted ? ', versión suave' : ''}</T>{s.kind !== 'caminata' && s.plan && <T v="small" color={C.muted}>{FOCUS[focus].name}. {PLACES.find((x) => x.id === place)!.label}</T>}</View>
+      <View><T v="title">{isNew ? (s.kind === 'caminata' ? 'Caminata completada' : 'Entrenamiento completado') : s.kind === 'caminata' ? 'Caminata' : strengthTitle(s.kind)}</T><T color={C.muted}>{longDate(s.date)}{s.adapted ? ', versión suave' : ''}</T>{s.kind !== 'caminata' && s.plan && <T v="small" color={C.muted}>{isMuscle(s.kind) ? '' : `${FOCUS[focus].name}. `}{PLACES.find((x) => x.id === place)!.label}</T>}</View>
       <Card style={{ flexDirection: 'row', backgroundColor: C.card }}>{stats.map(([n, label]) => <View key={label} style={{ flex: 1 }}><T v="number">{n}</T><T v="small" color={C.muted}>{label}</T></View>)}</Card>
       {done.map((e) => {
         const mine = sets.filter((r) => r.exercise_id === e.id).sort((a, b) => a.set_no - b.set_no);

@@ -1,5 +1,5 @@
 // expo-sqlite síncrono exige una página aislada (SharedArrayBuffer), que depende de dos cabeceras del servidor.
-// nginx las envía siempre. El servidor de desarrollo, en todas las rutas menos en /: se carga desde /index y luego se restaura
+// El servidor de desarrollo las envía en todas las rutas menos en /: se carga desde /index y luego se restaura
 // la ruta pedida. GitHub Pages nunca: las añade sw.js, y por eso la primera visita se recarga una vez.
 
 import 'expo'; // En desarrollo, instala lo que descarga los import() de abajo.

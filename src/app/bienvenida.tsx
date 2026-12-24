@@ -64,7 +64,7 @@ export default function Welcome() {
   return (
     <Screen key="3" top footer={<><Button icon="bell" label="Activar recordatorios" onPress={() => void finish(true)} /><Button tone="plain" label="Ahora no" onPress={() => void finish(false)} /></>}>
       <T v="title">¿Te avisamos?</T>
-      <T color={C.muted}>Si aceptas, el {DEVICE} te pedirá permiso para mostrar estos recordatorios. Puedes cambiar los horarios o apagarlos en Perfil. La app funciona igual sin ellos.{Platform.OS === 'web' && ' Tu mini PC solo sabrá a qué horas avisarte, no de qué.'}</T>
+      <T color={C.muted}>Si aceptas, el {DEVICE} te pedirá permiso para mostrar estos recordatorios. Puedes cambiar los horarios o apagarlos en Perfil. La app funciona igual sin ellos.{Platform.OS === 'web' && ' El servicio de avisos solo sabrá a qué horas avisarte, no de qué.'}</T>
       <Card style={{ paddingVertical: 4 }}>
         <ListRow icon="dumbbell" title="Entrenamiento y caminata" detail={`Qué toca ese día, a las ${p.reminders.training.time}`} />
         <ListRow icon="scale" title="Peso" detail={`Los lunes a las ${p.reminders.weight.time}`} />

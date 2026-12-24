@@ -1,0 +1,16 @@
+{
+  "name": "onlyme-avisos",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node prueba.mjs",
+    "publicar": "wrangler deploy",
+    "clave": "node -e \"import('web-push').then((w)=>process.stdout.write(JSON.stringify(w.generateVAPIDKeys())))\" | wrangler secret put VAPID"
+  },
+  "dependencies": {
+    "web-push": "4.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}

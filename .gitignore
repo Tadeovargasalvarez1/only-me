@@ -41,8 +41,9 @@ yarn-error.*
 /ios
 /android
 
-# Dirección del servidor propio (ver scripts/publicar.sh)
-/.servidor.local
+# Pruebas locales de avisos/
+.wrangler/
+.dev.vars
 
 # Llave con la que se firma el APK de Android
 /.firma/

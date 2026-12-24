@@ -1,4 +1,4 @@
-import { exerciseById, type Exercise, type RoutineId } from './exercises.ts';
+import { exerciseById, type Exercise, type MuscleId, type RoutineId, type StrengthId } from './exercises.ts';
 import type { Level } from './profile.ts';
 
 export type Focus = 'recomponer' | 'grasa' | 'musculo' | 'tonificar' | 'fuerza' | 'salud';
@@ -118,7 +118,40 @@ function dose(e: Exercise, { focus, level }: Program): Exercise {
   }
 }
 
-export const routineExercises = (r: RoutineId, p: Program): Exercise[] => ROUTINES[p.place][p.focus][r].map((id) => dose(exerciseById(id)!, p));
+const ABS = ['crunch', 'plancha', 'plancha-lateral', 'bicho-muerto'];
+/** Ejercicios de una sesión dedicada a un músculo. El primero es el más exigente. */
+export const MUSCLES: Record<MuscleId, { name: string; note?: Partial<Record<Place, string>> } & Record<Place, string[]>> = {
+  pecho: { name: 'Pecho', casa: ['press-suelo', 'flexion', 'aperturas', 'flexion-inclinada'], libre: ['flexion', 'flexion-cerrada', 'flexion-inclinada'], gym: ['press-banca', 'press-inclinado', 'aperturas', 'flexion'] },
+  espalda: { name: 'Espalda', casa: ['remo-mancuerna', 'pullover', 'pajaros', 'remo-boca-abajo'], libre: ['remo-boca-abajo', 'superman', 'bird-dog'], gym: ['dominadas', 'remo-polea', 'jalon-pecho', 'pullover'], note: { libre: 'Sin peso ni barra, la espalda se trabaja a medias. Un par de mancuernas cambia mucho.' } },
+  hombros: { name: 'Hombros', casa: ['press-hombros', 'elevaciones-laterales', 'pajaros'], libre: ['flexion-pica', 'remo-boca-abajo', 'plancha-lateral'], gym: ['press-hombros', 'elevaciones-laterales', 'pajaros'] },
+  brazos: { name: 'Brazos', casa: ['curl-biceps', 'extension-triceps', 'curl-martillo', 'flexion-cerrada'], libre: ['flexion-cerrada', 'flexion', 'plancha'], gym: ['curl-biceps', 'triceps-polea', 'curl-martillo', 'extension-triceps'], note: { libre: 'Sin equipo se trabaja el tríceps, pero casi nada el bíceps.' } },
+  piernas: { name: 'Piernas', casa: ['sentadilla-goblet', 'peso-muerto-rumano', 'sentadilla-bulgara', 'elevacion-talones'], libre: ['zancada-libre', 'sentadilla-libre', 'puente-gluteo', 'elevacion-talones'], gym: ['sentadilla-barra', 'prensa', 'curl-femoral', 'extension-cuadriceps'] },
+  gluteos: { name: 'Glúteos', casa: ['peso-muerto-rumano', 'sentadilla-bulgara', 'puente-gluteo'], libre: ['zancada-libre', 'puente-gluteo', 'bird-dog'], gym: ['hip-thrust', 'peso-muerto-rumano', 'sentadilla-bulgara'] },
+  abdomen: { name: 'Abdomen', casa: ABS, libre: ABS, gym: ABS },
+};
+export const MUSCLE_IDS = Object.keys(MUSCLES) as MuscleId[];
+export const isMuscle = (id: string): id is MuscleId => Object.hasOwn(MUSCLES, id);
+export const isStrength = (id: string | undefined): id is StrengthId => id === 'A' || id === 'B' || (!!id && isMuscle(id));
+export const strengthTitle = (id: StrengthId) => (isMuscle(id) ? MUSCLES[id].name : `Rutina ${id}`);
+/** Todo lo que trabaja un músculo, en cualquier lugar: sirve para contar las series de la semana. */
+export const exercisesFor = (m: MuscleId) => [...new Set([...MUSCLES[m].casa, ...MUSCLES[m].libre, ...MUSCLES[m].gym])];
+
+/** Dosis para crecer, sin depender del objetivo. setsFor suma una serie al nivel avanzado: quedan de 6 a 13 series por sesión. */
+function muscleDose(e: Exercise, first: boolean, level: Level): Exercise {
+  const sets = level === 'principiante' || (level === 'avanzado' && !first) ? 2 : 3;
+  if (!e.usesWeight) return { ...e, sets };
+  return e.main ? { ...e, sets, repsMin: 6, repsMax: 10, restSec: 120 } : { ...e, sets, repsMin: 10, repsMax: 15, restSec: 75 };
+}
+
+export const routineExercises = (r: StrengthId, p: Program): Exercise[] =>
+  isMuscle(r) ? MUSCLES[r][p.place].map((id, i) => muscleDose(exerciseById(id)!, i === 0, p.level)) : ROUTINES[p.place][p.focus][r].map((id) => dose(exerciseById(id)!, p));
+
+export const MUSCLE_TIPS = [
+  'Elige uno o dos músculos para darles prioridad unas semanas. El resto, mantenlo con tus Rutinas A y B.',
+  'Apunta a unas 10 series por semana de ese músculo, contando todo. Si ya entrenas hace tiempo, súbelas poco a poco: con más se puede crecer algo más, pero más no siempre es mejor.',
+  'Repártelas en dos días y deja al menos uno en medio. En una sola sesión, a partir de unas 11 series cada una aporta menos.',
+  'Termina las series cuando todavía podrías hacer 1 o 2 repeticiones más. No hace falta llegar al fallo.',
+];
 
 /** En qué rutina del plan está un ejercicio, si está. */
 export const routineWith = (id: string, p: Program) => (['A', 'B'] as const).find((r) => ROUTINES[p.place][p.focus][r].includes(id));
@@ -137,5 +170,8 @@ export const SOURCES = [
   { title: 'Directrices de actividad física, Organización Mundial de la Salud', url: 'https://www.ncbi.nlm.nih.gov/books/NBK566046/' },
   { title: 'Fuerza al bajar de peso, revisión de 2025', url: 'https://doi.org/10.1136/bmjsem-2024-002363' },
   { title: 'Cargas ligeras y pesadas, revisión de 2017', url: 'https://doi.org/10.1519/JSC.0000000000002200' },
+  { title: 'Series por semana en personas entrenadas, ensayo de 2025', url: 'https://pubmed.ncbi.nlm.nih.gov/39665246/' },
+  { title: 'De 16 a 32 series semanales en personas entrenadas, ensayo de 2019', url: 'https://pubmed.ncbi.nlm.nih.gov/31868813/' },
+  { title: 'Series por sesión, análisis preliminar de 2025', url: 'https://sportrxiv.org/index.php/server/preprint/view/537' },
   { title: 'Proteína y músculo, revisión de 2018', url: 'https://doi.org/10.1136/bjsports-2017-097608' },
 ];

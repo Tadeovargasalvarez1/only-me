@@ -1,9 +1,9 @@
 import { addDays, daysBetween, fromKey, mondayOf, type DayKey } from './dates.ts';
-import type { Exercise, RoutineId } from './exercises.ts';
+import type { Exercise, RoutineId, StrengthId } from './exercises.ts';
 import type { Level, Profile } from './profile.ts';
 import { FOCUS, routineExercises, type Program } from './programs.ts';
 
-export type SessionKind = RoutineId | 'caminata';
+export type SessionKind = StrengthId | 'caminata';
 export type DayPlan =
   | { kind: RoutineId; title: string }
   | { kind: 'caminata'; title: string; minutes: [number, number] }
@@ -45,7 +45,7 @@ export function setsFor(e: Exercise, level: Level, adapted: boolean): number {
 
 const WARMUP_MIN = 5;
 
-export function routineMinutes(routine: RoutineId, program: Program, adapted = false): number {
+export function routineMinutes(routine: StrengthId, program: Program, adapted = false): number {
   const seconds = routineExercises(routine, program).reduce((sum, e) => {
     const work = (e.unit === 'seg' ? e.repsMax : e.repsMax * 4) * (e.perSide ? 2 : 1);
     return sum + setsFor(e, program.level, adapted) * (work + e.restSec);

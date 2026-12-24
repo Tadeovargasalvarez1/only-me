@@ -1,4 +1,7 @@
 export type RoutineId = 'A' | 'B';
+export type MuscleId = 'pecho' | 'espalda' | 'hombros' | 'brazos' | 'piernas' | 'gluteos' | 'abdomen';
+/** Lo que se puede entrenar en una sesión de fuerza. */
+export type StrengthId = RoutineId | MuscleId;
 /** Lo que hace falta para hacerlo. */
 export type Gear = 'cuerpo' | 'mancuernas' | 'gym';
 export type Group = 'piernas' | 'empuje' | 'espalda' | 'abdomen' | 'movilidad';
@@ -465,6 +468,153 @@ export const EXERCISES: Exercise[] = [
       'Vuelve despacio hasta estirar los brazos, sin mover la cadera.',
     ],
     mistakes: ['Balancear el torso adelante y atrás.', 'Encoger los hombros.', 'Redondear la espalda al volver.'],
+  },
+  // --- Para trabajar por músculo ---
+  {
+    id: 'press-inclinado', name: 'Press inclinado con mancuernas', gear: 'gym', group: 'empuje', main: true,
+    muscles: 'Pecho alto, hombro anterior y tríceps',
+    sets: 3, repsMin: 8, repsMax: 12, unit: 'reps', restSec: 90, usesWeight: true, weightHint: 'Peso de cada mancuerna',
+    steps: [
+      'Inclina el respaldo del banco unos 30 grados.',
+      'Siéntate con las mancuernas en los muslos y acuéstate con ellas junto al pecho.',
+      'Junta los omóplatos y apoya bien los pies.',
+      'Empuja hacia arriba hasta estirar los brazos.',
+      'Baja despacio hasta la altura del pecho.',
+    ],
+    mistakes: ['Inclinar tanto el banco que trabaje solo el hombro.', 'Despegar la espalda del respaldo.', 'Chocar las mancuernas arriba.'],
+  },
+  {
+    id: 'aperturas', name: 'Aperturas con mancuernas', gear: 'mancuernas', group: 'empuje',
+    muscles: 'Pecho',
+    sets: 3, repsMin: 10, repsMax: 15, unit: 'reps', restSec: 75, usesWeight: true, weightHint: 'Peso de cada mancuerna',
+    steps: [
+      'Acuéstate en el suelo o en un banco, con las mancuernas sobre el pecho.',
+      'Deja los codos un poco flexionados y mantenlos así.',
+      'Abre los brazos despacio, hasta sentir que el pecho se estira.',
+      'Junta las mancuernas arriba, como si abrazaras a alguien.',
+    ],
+    mistakes: ['Usar demasiado peso.', 'Bajar más de lo que tu hombro permite.', 'Doblar los codos y convertirlo en un press.'],
+  },
+  {
+    id: 'pullover', name: 'Pullover con mancuerna', gear: 'mancuernas', group: 'espalda',
+    muscles: 'Dorsal y pecho',
+    sets: 3, repsMin: 10, repsMax: 15, unit: 'reps', restSec: 75, usesWeight: true, weightHint: 'Una mancuerna, a dos manos',
+    steps: [
+      'Acuéstate en el suelo o en un banco, con las rodillas flexionadas.',
+      'Sostén una mancuerna sobre el pecho, a dos manos.',
+      'Llévala hacia atrás por encima de la cabeza, con los codos casi estirados.',
+      'Vuelve a subirla con control hasta quedar sobre el pecho.',
+    ],
+    mistakes: ['Arquear la espalda baja.', 'Doblar mucho los codos.', 'Sostener una mancuerna con los discos flojos.'],
+  },
+  {
+    id: 'pajaros', name: 'Pájaros con mancuernas', gear: 'mancuernas', group: 'espalda',
+    muscles: 'Hombro posterior y espalda alta',
+    sets: 3, repsMin: 12, repsMax: 15, unit: 'reps', restSec: 60, usesWeight: true, weightHint: 'Peso de cada mancuerna',
+    steps: [
+      'Inclina el torso hacia adelante con la espalda recta y las rodillas algo flexionadas.',
+      'Deja los brazos colgando, con los codos un poco doblados.',
+      'Abre los brazos hacia los lados hasta la altura de los hombros.',
+      'Baja despacio, sin balancearte.',
+    ],
+    mistakes: ['Usar impulso.', 'Redondear la espalda.', 'Encoger los hombros hacia las orejas.'],
+  },
+  {
+    id: 'curl-martillo', name: 'Curl martillo', gear: 'mancuernas', group: 'espalda',
+    muscles: 'Bíceps y antebrazos',
+    sets: 3, repsMin: 10, repsMax: 12, unit: 'reps', restSec: 60, usesWeight: true, weightHint: 'Peso de cada mancuerna',
+    steps: [
+      'De pie, sostén las mancuernas con las palmas mirándose.',
+      'Pega los codos a los costados.',
+      'Sube las mancuernas sin girar las muñecas.',
+      'Baja en dos o tres segundos.',
+    ],
+    mistakes: ['Balancear el cuerpo.', 'Adelantar los codos.', 'Dejar caer el peso.'],
+  },
+  {
+    id: 'flexion-cerrada', name: 'Flexión con manos juntas', gear: 'cuerpo', group: 'empuje',
+    muscles: 'Tríceps y pecho',
+    sets: 3, repsMin: 6, repsMax: 12, unit: 'reps', restSec: 90, usesWeight: false,
+    steps: [
+      'Apoya las manos bajo el pecho, algo más juntas que los hombros.',
+      'Mantén el cuerpo recto de la cabeza a los talones.',
+      'Baja con los codos cerca del cuerpo.',
+      'Empuja hasta estirar los brazos. Si es difícil, apoya las rodillas.',
+    ],
+    mistakes: ['Abrir los codos hacia los lados.', 'Hundir la cadera.', 'Juntar tanto las manos que duelan las muñecas.'],
+  },
+  {
+    id: 'flexion-pica', name: 'Flexión en pica', gear: 'cuerpo', group: 'empuje',
+    muscles: 'Hombros y tríceps',
+    sets: 3, repsMin: 6, repsMax: 10, unit: 'reps', restSec: 90, usesWeight: false,
+    steps: [
+      'Apoya manos y pies en el suelo y sube la cadera, formando una V invertida.',
+      'Mira hacia tus pies y aprieta el abdomen.',
+      'Flexiona los codos y lleva la cabeza hacia el suelo, un poco por delante de las manos.',
+      'Empuja hasta estirar los brazos.',
+    ],
+    mistakes: ['Bajar la cadera y convertirla en una flexión normal.', 'Dejar caer la cabeza contra el suelo.', 'Hacerla con dolor de hombro o si la cabeza abajo te marea.'],
+  },
+  {
+    id: 'remo-boca-abajo', name: 'Remo boca abajo sin peso', gear: 'cuerpo', group: 'espalda',
+    muscles: 'Espalda alta, dorsal y hombro posterior',
+    sets: 3, repsMin: 10, repsMax: 15, unit: 'reps', restSec: 60, usesWeight: false,
+    steps: [
+      'Acuéstate boca abajo con los brazos estirados al frente.',
+      'Despega un poco el pecho, mirando al suelo.',
+      'Lleva los codos hacia las costillas y junta los omóplatos.',
+      'Aguanta un segundo y estira otra vez los brazos.',
+    ],
+    mistakes: ['Levantar la cabeza y forzar el cuello.', 'Hacerlo rápido, sin apretar la espalda.', 'Apoyar las manos para ayudarte.'],
+  },
+  {
+    id: 'sentadilla-bulgara', name: 'Sentadilla búlgara', gear: 'mancuernas', group: 'piernas', main: true,
+    muscles: 'Cuádriceps y glúteos',
+    sets: 3, repsMin: 8, repsMax: 12, unit: 'reps', perSide: 'por pierna', restSec: 90, usesWeight: true, weightHint: 'Peso de cada mancuerna',
+    steps: [
+      'Apoya el empeine de un pie en una silla firme o un banco, detrás de ti.',
+      'Adelanta el otro pie lo suficiente para bajar cómodo.',
+      'Baja recto hasta que el muslo de adelante quede casi horizontal.',
+      'Sube empujando con todo el pie de adelante.',
+    ],
+    mistakes: ['Usar una silla que resbale.', 'Empujar con la pierna de atrás.', 'Dejar que la rodilla se meta hacia adentro.'],
+  },
+  {
+    id: 'extension-cuadriceps', name: 'Extensión de cuádriceps en máquina', gear: 'gym', group: 'piernas',
+    muscles: 'Cuádriceps',
+    sets: 3, repsMin: 10, repsMax: 15, unit: 'reps', restSec: 75, usesWeight: true, weightHint: 'Peso de la máquina',
+    steps: [
+      'Ajusta el respaldo para que la rodilla quede alineada con el eje de la máquina.',
+      'Coloca el rodillo sobre los tobillos y agarra las manijas.',
+      'Estira las piernas sin despegar la cadera.',
+      'Baja en dos o tres segundos.',
+    ],
+    mistakes: ['Subir con impulso.', 'Soltar el peso al bajar.', 'Seguir si te duele la rodilla.'],
+  },
+  {
+    id: 'crunch', name: 'Encogimiento abdominal', gear: 'cuerpo', group: 'abdomen',
+    muscles: 'Abdomen',
+    sets: 3, repsMin: 12, repsMax: 20, unit: 'reps', restSec: 60, usesWeight: false,
+    steps: [
+      'Acuéstate con las rodillas flexionadas y los pies apoyados.',
+      'Cruza las manos sobre el pecho.',
+      'Sube los hombros llevando las costillas hacia la cadera.',
+      'Baja despacio, sin soltar la tensión.',
+    ],
+    mistakes: ['Tirar del cuello con las manos.', 'Levantar toda la espalda.', 'Contener la respiración.'],
+  },
+  {
+    id: 'dominadas', name: 'Dominadas', gear: 'gym', group: 'espalda', main: true,
+    muscles: 'Dorsal, espalda media y bíceps',
+    sets: 3, repsMin: 4, repsMax: 10, unit: 'reps', restSec: 120, usesWeight: false,
+    steps: [
+      'Cuélgate de la barra con las manos algo más abiertas que los hombros.',
+      'Baja los hombros y aprieta el abdomen.',
+      'Sube llevando los codos hacia las costillas, hasta pasar la barbilla.',
+      'Baja con control hasta estirar los brazos.',
+      'Si todavía no te salen, usa la máquina asistida o una banda elástica.',
+    ],
+    mistakes: ['Balancearte para subir.', 'Bajar de golpe.', 'Hacer medias repeticiones.'],
   },
 ];
 

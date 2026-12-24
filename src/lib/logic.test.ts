@@ -4,7 +4,9 @@ import { addDays, clock, longDate, mondayOf } from './dates.ts';
 import { EXERCISES, exerciseById } from './exercises.ts';
 import { durationLabel, nextWeight, planFor, routineMinutes, sessionMinutes, setsFor, weekPlan } from './plan.ts';
 import { defaultProfile, formFromProfile, parseDecimal, parseDumbbells, validateProfile } from './profile.ts';
-import { FOCUS, FOCUS_IDS, PLACES, planKey, programOf, routineExercises, routineWith } from './programs.ts';
+import { IDEAS, ideaFoods, ideaProtein, ideasFor } from './ideas.ts';
+import { MEAL_SLOTS } from './foods.ts';
+import { exercisesFor, FOCUS, FOCUS_IDS, isStrength, MUSCLE_IDS, PLACES, planKey, programOf, routineExercises, routineWith } from './programs.ts';
 import { kgLeft, milestones, progressFraction, weightSummary } from './progress.ts';
 import { recurring, upcomingAll, upcomingTraining } from './reminders.ts';
 
@@ -130,6 +132,13 @@ test('los 18 planes son válidos: equipo disponible, sin repetidos, duración ra
     const min = routineMinutes(r, { place, focus, level });
     assert.ok(min >= 12 && min <= 85, `${name}: ${min} min`);
   }
+  for (const { id: place } of PLACES) for (const m of MUSCLE_IDS) for (const level of ['principiante', 'intermedio', 'avanzado'] as const) {
+    const list = routineExercises(m, { place, focus: 'salud', level });
+    const total = list.reduce((n, e) => n + setsFor(e, level, false), 0);
+    for (const e of list) { used.add(e.id); assert.ok(allowed[place].includes(e.gear), `${place} ${m}: ${e.id}`); assert.ok(exercisesFor(m).includes(e.id)); }
+    assert.ok(new Set(list.map((e) => e.id)).size === list.length && total >= 6 && total <= 13, `${place} ${m} ${level}: ${total} series`);
+  }
+  assert.ok(isStrength('pecho') && isStrength('A') && !isStrength('caminata') && !isStrength(undefined) && !isStrength('toString'));
   assert.deepEqual(EXERCISES.filter((e) => !used.has(e.id)).map((e) => e.id), [], 'todos los ejercicios están en algún plan');
   assert.equal(routineWith('press-banca', { place: 'casa', focus: 'musculo', level: 'principiante' }), undefined);
   assert.equal(routineWith('peso-muerto', { place: 'gym', focus: 'fuerza', level: 'principiante' }), 'B');
@@ -168,4 +177,13 @@ test('peso: también sirve para subir o mantenerse', () => {
   assert.ok(validateProfile(form).errors.goalKg);
   assert.deepEqual(validateProfile(form, false).errors, {});
   assert.equal(nextWeight(40, 1, [], 2.5), 42.5);
+});
+
+test('ideas de comida: ingredientes conocidos, proteína real y opciones para cada momento', () => {
+  for (const i of IDEAS) {
+    assert.ok(ideaFoods(i).every((x) => x.food && x.amount > 0), i.id);
+    assert.ok(ideaProtein(i) >= 10 && ideaProtein(i) <= 60, `${i.id}: ${ideaProtein(i)} g`);
+  }
+  assert.equal(new Set(IDEAS.map((i) => i.id)).size, IDEAS.length);
+  assert.ok(MEAL_SLOTS.every((s) => ideasFor(s).length >= 4 && ideasFor(s)[0].cost === 1));
 });

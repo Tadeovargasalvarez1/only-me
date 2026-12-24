@@ -42,7 +42,7 @@ function isolate(r) {
   headers.set('Cross-Origin-Embedder-Policy', 'require-corp');
   return new Response(r.body, { status: r.status, statusText: r.statusText, headers });
 }
-// El mini PC solo manda una hora; el texto se busca aquí, en la lista que dejó la app (notifications.web.ts).
+// El servicio de avisos solo manda una hora; el texto se busca aquí, en la lista que dejó la app (notifications.web.ts).
 // iOS retira el permiso si llega un push y no se muestra nada: siempre hay un texto de reserva.
 async function show(data) {
   let found = [];
@@ -52,15 +52,15 @@ async function show(data) {
     found = (await saved.json()).filter((a) => a.at === at);
   } catch {}
   if (!found.length) found = [{ title: 'onlyme', body: 'Tienes un recordatorio.', url: '/' }];
-  await Promise.all(found.map((a) => self.registration.showNotification(a.title, { body: a.body, icon: '/icono-512.png', lang: 'es', data: { url: a.url } })));
+  await Promise.all(found.map((a) => self.registration.showNotification(a.title, { body: a.body, icon: '${BASE}/icono-512.png', lang: 'es', data: { url: a.url } })));
 }
 self.addEventListener('push', (e) => e.waitUntil(show(e.data)));
 self.addEventListener('notificationclick', (e) => {
   e.notification.close();
-  const url = new URL(e.notification.data.url, location.origin);
+  const { url } = e.notification.data;
   e.waitUntil(self.clients.matchAll({ type: 'window' }).then(([open]) => {
-    if (!open) return self.clients.openWindow(url.href);
-    open.postMessage({ ruta: url.pathname + url.search });
+    if (!open) return self.clients.openWindow('${BASE}' + url);
+    open.postMessage({ ruta: url });
     return open.focus();
   }));
 });

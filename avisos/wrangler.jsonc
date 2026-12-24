@@ -1,0 +1,10 @@
+{
+  "name": "onlyme-avisos",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "vars": { "ORIGEN": "https://tadeovargasalvarez1.github.io", "CONTACTO": "https://github.com/Tadeovargasalvarez1/only-me" },
+  "durable_objects": { "bindings": [{ "name": "TELEFONOS", "class_name": "Telefono" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Telefono"] }]
+}

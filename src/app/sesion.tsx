@@ -14,11 +14,11 @@ import { RestTimer, restFor, SetLogger, Technique, useNow, type Rest } from '@/c
 import { attempt, Bar, Button, Card, confirm, haptic, IconButton, ListRow, Press, Row, Screen, Stepper, T } from '@/components/ui';
 import { clock } from '@/lib/dates';
 import { activeSession, adaptSession, cancelSession, finishSession, setsOf, skipToday, startSession, useDb, useProfile, useToday, type Session } from '@/lib/db';
-import { repsLabel, type Exercise, type RoutineId } from '@/lib/exercises';
+import { repsLabel, type Exercise, type StrengthId } from '@/lib/exercises';
 import { DEVICE } from '@/lib/device';
 import { syncReminders } from '@/lib/notifications';
 import { planFor, routineMinutes, sessionMinutes, setsFor, type SessionKind } from '@/lib/plan';
-import { programOf, routineExercises } from '@/lib/programs';
+import { isStrength, programOf, routineExercises, strengthTitle } from '@/lib/programs';
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -43,7 +43,7 @@ export default function SessionScreen() {
   const today = useToday();
   const active = useDb(activeSession);
   const planned = planFor(today, p).kind;
-  const kind: SessionKind = params.kind === 'A' || params.kind === 'B' || params.kind === 'caminata' ? params.kind : planned === 'descanso' ? 'A' : planned;
+  const kind: SessionKind = params.kind === 'caminata' || isStrength(params.kind) ? params.kind : planned === 'descanso' ? 'A' : planned;
   if (!active) return <CheckIn kind={kind} />;
   return (
     <>
@@ -75,7 +75,7 @@ function CheckIn({ kind }: { kind: SessionKind }) {
         </>
       ) : (
         <>
-          <T color={C.muted}>{walk ? 'Caminata' : `Rutina ${kind}`}</T>
+          <T color={C.muted}>{walk ? 'Caminata' : strengthTitle(kind)}</T>
           <T v="title">¿Cómo te sientes ahora?</T>
           <Card style={{ paddingVertical: 4, marginTop: 8 }}>
             <ListRow icon="play" title="Bien, vamos" detail={walk ? 'Caminata completa' : `Sesión completa, ${routineMinutes(kind, p)} min`} onPress={() => start(false)} />
@@ -140,7 +140,7 @@ function ExercisePage({ session, exercise: e, sets, page, x, width, active, onRe
   );
 }
 
-function Strength({ session, routine, startAt }: { session: Session; routine: RoutineId; startAt?: string }) {
+function Strength({ session, routine, startAt }: { session: Session; routine: StrengthId; startAt?: string }) {
   const p = useProfile();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -182,7 +182,7 @@ function Strength({ session, routine, startAt }: { session: Session; routine: Ro
     <View style={{ flex: 1, backgroundColor: C.bg }}>
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: S.page, paddingBottom: 6, gap: 12 }}>
         <Row style={{ justifyContent: 'space-between' }}>
-          <View><T v="strong">Rutina {routine}{session.adapted ? ', versión suave' : ''}</T><Roll value={doneSets}><T v="small" color={C.muted}>{doneSets} de {totalSets} series</T></Roll></View>
+          <View><T v="strong">{strengthTitle(routine)}{session.adapted ? ', versión suave' : ''}</T><Roll value={doneSets}><T v="small" color={C.muted}>{doneSets} de {totalSets} series</T></Roll></View>
           <Row><Elapsed since={session.started_at} /><IconButton icon="close" bg={C.raised} label="Pausar o salir de la sesión" onPress={() => setMenu(true)} /></Row>
         </Row>
         <Row style={{ gap: 6 }}>
