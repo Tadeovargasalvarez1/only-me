@@ -1,10 +1,12 @@
 // expo-sqlite síncrono exige una página aislada (SharedArrayBuffer), que depende de dos cabeceras del servidor.
-// nginx las envía siempre. El servidor de desarrollo, solo en /index.html: se carga desde ahí y luego se restaura
+// nginx las envía siempre. El servidor de desarrollo, en todas las rutas menos en /: se carga desde /index y luego se restaura
 // la ruta pedida. GitHub Pages nunca: las añade sw.js, y por eso la primera visita se recarga una vez.
+
+import 'expo'; // En desarrollo, instala lo que descarga los import() de abajo.
 
 const BASE = process.env.EXPO_BASE_URL ?? '';
 const RELOADED = 'onlyme-recargada';
-const fromIndex = location.pathname === '/index.html';
+const fromIndex = location.pathname === '/index';
 const message = (text) => {
   document.getElementById('root').innerHTML = `<p style="margin:auto;padding:28px;color:#F5F7F1;font:17px/1.5 -apple-system,sans-serif">${text}</p>`;
 };
@@ -21,7 +23,7 @@ if (window.crossOriginIsolated || fromIndex) {
   // Al importarse, expo-sqlite ya crea sus archivos: si se recargara la página a medias, quedarían incompletos.
   import('expo-sqlite').then((sqlite) => sqlite.openDatabaseAsync(':memory:')).then(() => import('expo-router/entry'), unsupported);
 } else if (__DEV__) {
-  location.replace(`/index.html?ruta=${encodeURIComponent(location.pathname + location.search)}`);
+  location.replace(`/index?ruta=${encodeURIComponent(location.pathname + location.search)}`);
 } else if (!registered || sessionStorage.getItem(RELOADED)) {
   unsupported(new Error('La página no quedó aislada'));
 } else {
