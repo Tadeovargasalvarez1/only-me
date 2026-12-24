@@ -4,7 +4,19 @@ App personal de entrenamiento para iPhone y Android: planes por objetivo (perder
 
 Hecha con Expo SDK 58, React Native, TypeScript y SQLite.
 
-## 1. Usarla en tu iPhone (versión web, la recomendada)
+## 1. Usarla en cualquier iPhone (versión web pública)
+
+**https://tadeovargasalvarez1.github.io/only-me/**
+
+Ábrela en **Safari**, toca **Compartir > Añadir a pantalla de inicio** y entra desde el icono. Después funciona sin conexión. Los registros se guardan solo en ese teléfono: si borras el icono, se borran. Esta versión no envía recordatorios.
+
+Para publicar cambios, desde Git Bash:
+
+```bash
+bash scripts/publicar-web.sh
+```
+
+### Versión con recordatorios, en un servidor propio
 
 La sirve tu mini PC y solo se puede abrir desde tu red Tailscale:
 
@@ -21,7 +33,7 @@ Después funciona sin conexión y sin Tailscale; solo lo necesita para recibir v
 - **Si borras el icono, se borran tus registros.** Todavía no hay copia de seguridad.
 - La versión web no tiene vibración.
 
-### Recordatorios
+#### Recordatorios
 
 Actívalos al empezar o en **Perfil > Recordatorios**, y pulsa **Enviar un aviso de prueba**. Necesitan iOS 16.4 o posterior y abrir la app desde el icono.
 

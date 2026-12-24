@@ -6,8 +6,8 @@ import { upcomingAll } from './reminders';
 
 // Safari no deja programar avisos dentro del iPhone: el mini PC (deploy/avisos) lo despierta a cada hora pedida.
 // Al mini PC solo van las horas. Los textos se quedan aquí, donde sw.js los busca al llegar el aviso.
-/** En iPhone solo existe si la app se abrió desde la pantalla de inicio. */
-export const canNotify = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+/** En iPhone solo existe si la app se abrió desde la pantalla de inicio. En GitHub Pages no hay quien envíe los avisos. */
+export const canNotify = !process.env.EXPO_BASE_URL && 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 
 const STATES = { granted: 'concedido', denied: 'denegado', default: 'sin-preguntar' } as const;
 

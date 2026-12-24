@@ -65,7 +65,7 @@ export default function RemindersScreen() {
     <Screen>
       <Card style={{ backgroundColor: C.sageSoft }}>
         <ListRow icon="bell" iconBg={C.card} title="Recordatorios" detail={active ? 'Activados' : 'Desactivados'} last right={sw('Activar todos los recordatorios', active, (on) => void toggleAll(on))} />
-        {permission === 'no-disponible' && <T v="small">Para recibir avisos, añade onlyme a tu pantalla de inicio y ábrela desde ese icono. Necesita iOS 16.4 o posterior.</T>}
+        {permission === 'no-disponible' && <T v="small">{process.env.EXPO_BASE_URL ? 'Esta versión de onlyme todavía no puede enviar recordatorios. Todo lo demás funciona igual.' : 'Para recibir avisos, añade onlyme a tu pantalla de inicio y ábrela desde ese icono. Necesita iOS 16.4 o posterior.'}</T>}
         {active && !synced && <><T v="small" color={C.danger}>{web ? 'Los cambios no llegaron a tu mini PC. Comprueba que Tailscale esté encendido.' : 'No se pudieron programar los avisos.'}</T><Button tone="soft" label="Reintentar" onPress={() => sync()} /></>}
         {web && active && synced && <Button tone="soft" icon="bell" label={tested ? 'Llegará en unos segundos' : 'Enviar un aviso de prueba'} disabled={tested} onPress={() => sync(true)} />}
         {permission === 'denegado' && (
