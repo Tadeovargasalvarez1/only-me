@@ -2,7 +2,8 @@
 # Compila la versión web pública y la sube a GitHub Pages (rama gh-pages, solo con el resultado).
 set -euo pipefail
 cd "$(dirname "$0")/.."
-BASE_URL=only-me npm run build:web
+# El servicio de recordatorios está en avisos/.
+EXPO_PUBLIC_AVISOS=https://onlyme-avisos.tadeovargasalvarez1.workers.dev BASE_URL=only-me npm run build:web
 touch dist-web/.nojekyll # Sin esto, GitHub ignora la carpeta _expo.
 export GIT_DIR=$(mktemp -d) GIT_WORK_TREE=$PWD/dist-web
 trap 'rm -rf "$GIT_DIR"' EXIT
