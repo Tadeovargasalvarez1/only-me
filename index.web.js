@@ -14,6 +14,32 @@ const unsupported = (e) => {
   console.error(e);
   message('onlyme no puede guardar datos en este navegador. Ábrela en Safari, fuera del modo privado, con iOS 17 o posterior.');
 };
+// La página anterior puede seguir en memoria con la base de datos abierta. El navegador la descarta al primer intento fallido.
+async function insist(open) {
+  for (let left = 10; ; left--) {
+    try {
+      return await open();
+    } catch (e) {
+      if (!left) throw e;
+      await new Promise((resolve) => setTimeout(resolve, 200));
+    }
+  }
+}
+// Reinicio único pedido el 2026-12-26: borra lo guardado por las versiones anteriores, antes de abrirlo.
+// La marca vive junto a la base de datos: si el sistema borra una, borra las dos. No quitarla ni cambiarle el nombre: volvería a borrar todo.
+async function startFresh() {
+  const files = await navigator.storage.getDirectory();
+  const missing = (e) => { if (e.name !== 'NotFoundError') throw e; };
+  if (await files.getDirectoryHandle('onlyme-reinicio-1').catch(missing)) return;
+  await files.removeEntry('expo-sqlite', { recursive: true }).catch(missing);
+  await new Promise((resolve, reject) => {
+    const photos = indexedDB.deleteDatabase('forma85-fotos');
+    photos.onsuccess = resolve;
+    photos.onerror = photos.onblocked = () => reject(new Error('Las fotos siguen abiertas en otra pestaña'));
+  });
+  await caches.delete('avisos-locales');
+  await files.getDirectoryHandle('onlyme-reinicio-1', { create: true });
+}
 const registered = __DEV__ ? undefined : navigator.serviceWorker?.register(`${BASE}/sw.js`);
 registered?.catch((e) => console.warn('Sin modo sin conexión', e));
 
@@ -21,7 +47,10 @@ if (window.crossOriginIsolated || fromIndex) {
   sessionStorage.removeItem(RELOADED);
   if (fromIndex) history.replaceState(null, '', new URLSearchParams(location.search).get('ruta') ?? '/');
   // Al importarse, expo-sqlite ya crea sus archivos: si se recargara la página a medias, quedarían incompletos.
-  import('expo-sqlite').then((sqlite) => sqlite.openDatabaseAsync(':memory:')).then(() => import('expo-router/entry'), unsupported);
+  (__DEV__ ? Promise.resolve() : insist(startFresh))
+    .then(() => import('expo-sqlite'))
+    .then((sqlite) => insist(() => sqlite.openDatabaseAsync(':memory:')))
+    .then(() => import('expo-router/entry'), unsupported);
 } else if (__DEV__) {
   location.replace(`/index?ruta=${encodeURIComponent(location.pathname + location.search)}`);
 } else if (!registered || sessionStorage.getItem(RELOADED)) {
