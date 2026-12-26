@@ -5,7 +5,7 @@ import { Icon, type IconName } from '@/components/Icon';
 import { Check, Rings, Roll } from '@/components/motion';
 import { C } from '@/components/theme';
 import { WeekStrip } from '@/components/today';
-import { attempt, Bar, Button, Card, haptic, IconButton, Press, Row, Screen, T } from '@/components/ui';
+import { attempt, Bar, Button, Card, haptic, IconButton, ListRow, Press, Row, Screen, T } from '@/components/ui';
 import { longDate } from '@/lib/dates';
 import { activeSession, addWater, latestWeight, mealsOn, proteinOn, sessionsBetween, useDb, useProfile, useToday, waterOn } from '@/lib/db';
 import { durationLabel, fulfills, planFor } from '@/lib/plan';
@@ -55,6 +55,10 @@ export default function Today() {
       </View>
 
       <View style={{ marginVertical: 6 }}><WeekStrip profile={p} today={today} /></View>
+
+      {p.autoGoals && !p.born && (
+        <Card style={{ paddingVertical: 4, backgroundColor: C.sageSoft }}><ListRow icon="water" iconBg={C.card} title="Calcula tu agua y tu proteína" detail="Añade tu edad y se ajustan a ti" onPress={() => router.push('/editar-perfil')} last /></Card>
+      )}
 
       {d.active && !fulfills(plan, d.active.kind) && (
         <View><Button icon="timer" tone="soft" label="Continuar la sesión en curso" onPress={() => router.push('/sesion')} /></View>

@@ -1,6 +1,7 @@
 import { openDatabaseSync, type SQLiteBindParams, type SQLiteDatabase } from 'expo-sqlite';
 import { useMemo, useSyncExternalStore } from 'react';
 import { toKey, type DayKey } from './dates';
+import { ageOf, goalsFor } from './goals';
 import { proteinOf, type Food, type MealSlot } from './foods';
 import { sessionMinutes, type SessionKind } from './plan';
 import { defaultProfile, type Profile } from './profile';
@@ -92,7 +93,8 @@ function write(sql: string, params: SQLiteBindParams = []) {
 }
 
 // --- Perfil ---
-export function getProfile(): Profile {
+/** Lo guardado, sin calcular nada. Es lo que se reescribe al guardar. */
+function storedProfile(): Profile {
   const base = defaultProfile(toKey(new Date()));
   const row = first<{ value: string }>("SELECT value FROM kv WHERE key = 'perfil'");
   if (!row) return base;
@@ -100,9 +102,16 @@ export function getProfile(): Profile {
   return { ...base, ...saved, prefs: { ...base.prefs, ...saved.prefs }, reminders: { ...base.reminders, ...saved.reminders } };
 }
 
+/** El perfil que usa toda la app: con las metas del día según la edad, la estatura y el último peso. */
+export function getProfile(): Profile {
+  const p = storedProfile();
+  if (!p.autoGoals || !p.born) return p;
+  return { ...p, ...goalsFor({ kg: latestWeight()?.value ?? p.startKg, heightCm: p.heightCm, age: ageOf(p.born, toKey(new Date())), focus: p.focus }) };
+}
+
 export function saveProfile(patch: Partial<Profile>) {
   write("INSERT INTO kv (key, value) VALUES ('perfil', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [
-    JSON.stringify({ ...getProfile(), ...patch }),
+    JSON.stringify({ ...storedProfile(), ...patch }),
   ]);
 }
 
@@ -153,9 +162,9 @@ export const setsSince = (from: DayKey, exercises: string[]) =>
 export const removeSet = (sessionId: number, exerciseId: string, setNo: number) =>
   write('DELETE FROM sets WHERE session_id = ? AND exercise_id = ? AND set_no = ?', [sessionId, exerciseId, setNo]);
 
-/** Mejor serie de la última sesión anterior en la que hizo este ejercicio. */
-export const lastSet = (exerciseId: string, beforeSession: number) =>
-  first<SetRow>('SELECT * FROM sets WHERE exercise_id = ? AND session_id < ? ORDER BY session_id DESC, kg DESC, reps DESC LIMIT 1', [exerciseId, beforeSession]);
+/** Series de la última sesión en la que hizo este ejercicio, la mejor primero. `beforeSession`: solo sesiones anteriores a esa. */
+export const lastSets = (exerciseId: string, beforeSession = Number.MAX_SAFE_INTEGER) =>
+  all<SetRow>('SELECT * FROM sets WHERE exercise_id = ? AND session_id = (SELECT MAX(session_id) FROM sets WHERE exercise_id = ? AND session_id < ?) ORDER BY kg DESC, reps DESC', [exerciseId, exerciseId, beforeSession]);
 
 export const loggedExercises = () => all<{ exercise_id: string }>('SELECT DISTINCT exercise_id FROM sets').map((r) => r.exercise_id);
 

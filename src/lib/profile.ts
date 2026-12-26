@@ -1,3 +1,5 @@
+import type { DayKey } from './dates.ts';
+import { healthyRange } from './goals.ts';
 import type { Focus, Place } from './programs.ts';
 
 export type Level = 'principiante' | 'intermedio' | 'avanzado';
@@ -18,10 +20,20 @@ export type Profile = {
   startKg: number;
   goalKg: number;
   heightCm: number;
+  /** De aquí sale la edad. null en los perfiles anteriores a la 1.3, hasta que la escriban. */
+  born: DayKey | null;
   level: Level;
   focus: Focus;
   place: Place;
+  /** Las de casa. En el gimnasio no se usan. */
   dumbbells: number[];
+  /** Gimnasio: lo que pesa la barra sola y de cuánto en cuánto suben las máquinas. */
+  barKg: number;
+  machineStep: number;
+  /** Peso inicial elegido, por ejercicio. Sin él se sugiere uno (loads.ts). */
+  startLoads: Record<string, number>;
+  /** Las metas se calculan solas (goals.ts). Si es false, valen las escritas a mano. */
+  autoGoals: boolean;
   proteinMin: number;
   proteinMax: number;
   waterMl: number;
@@ -38,10 +50,15 @@ export const defaultProfile = (today: string): Profile => ({
   startKg: 80,
   goalKg: 72,
   heightCm: 170,
+  born: null,
   level: 'principiante',
   focus: 'recomponer',
   place: 'casa',
   dumbbells: [],
+  barKg: 20,
+  machineStep: 5,
+  startLoads: {},
+  autoGoals: true,
   proteinMin: 130,
   proteinMax: 150,
   waterMl: 2500,
@@ -72,47 +89,67 @@ export function parseDumbbells(text: string): number[] | null {
   return [...new Set(nums as number[])].sort((a, b) => a - b);
 }
 
-export type ProfileForm = Record<'name' | 'startKg' | 'goalKg' | 'heightCm' | 'dumbbells' | 'proteinMin' | 'proteinMax' | 'waterL' | 'medication', string>;
+export type ProfileForm = Record<'name' | 'age' | 'startKg' | 'goalKg' | 'heightCm' | 'dumbbells' | 'barKg' | 'machineStep' | 'proteinMin' | 'proteinMax' | 'waterL' | 'medication', string>;
 
-export const formFromProfile = (p: Profile): ProfileForm => ({
+/** Al empezar, los datos personales van vacíos: un valor de ejemplo daría metas de otra persona. */
+export const formFromProfile = (p: Profile, age: number | null): ProfileForm => ({
   name: p.name,
-  startKg: fmt(p.startKg),
-  goalKg: fmt(p.goalKg),
-  heightCm: fmt(p.heightCm),
-  dumbbells: p.dumbbells.map(fmt).join('  '),
+  age: age === null ? '' : String(age),
+  startKg: p.onboarded ? fmt(p.startKg) : '',
+  goalKg: p.onboarded ? fmt(p.goalKg) : '',
+  heightCm: p.onboarded ? fmt(p.heightCm) : '',
+  dumbbells: p.dumbbells.map((d) => fmt(d, 2)).join('  '),
+  barKg: fmt(p.barKg, 2),
+  machineStep: fmt(p.machineStep, 2),
   proteinMin: fmt(p.proteinMin),
   proteinMax: fmt(p.proteinMax),
-  waterL: fmt(p.waterMl / 1000),
+  waterL: fmt(p.waterMl / 1000, 2),
   medication: p.medication,
 });
 
 export type FormErrors = Partial<Record<keyof ProfileForm, string>>;
 
-/** `lose`: el plan elegido es para bajar de peso, así que el objetivo debe ser menor. */
-export function validateProfile(f: ProfileForm, lose = true): { errors: FormErrors; values: Partial<Profile> } {
+/**
+ * `lose`: el plan elegido es para bajar de peso, así que el objetivo debe ser menor.
+ * Solo se revisa y se guarda lo que se pregunta: mancuernas en casa, barra y máquinas en el gimnasio, y las metas si son a mano.
+ */
+export function validateProfile(f: ProfileForm, { lose, place, auto }: { lose: boolean; place: Place; auto: boolean }): { errors: FormErrors; values: Partial<Profile>; age: number } {
   const errors: FormErrors = {};
   const num = (key: keyof ProfileForm, min: number, max: number, unit: string) => {
     const n = parseDecimal(f[key]);
     if (n === null || n < min || n > max) errors[key] = `Escribe un valor entre ${fmt(min)} y ${fmt(max)} ${unit}.`;
     return n ?? 0;
   };
+  const age = num('age', 18, 100, 'años');
+  if (!errors.age && !Number.isInteger(age)) errors.age = 'Escribe tu edad en años cumplidos.';
   const startKg = num('startKg', 40, 300, 'kg');
   const goalKg = num('goalKg', 40, 300, 'kg');
   const heightCm = num('heightCm', 120, 230, 'cm');
-  const proteinMin = num('proteinMin', 40, 300, 'g');
-  const proteinMax = num('proteinMax', 40, 300, 'g');
-  const waterMl = Math.round(num('waterL', 1, 5, 'litros') * 1000);
-  const dumbbells = parseDumbbells(f.dumbbells);
-  if (!dumbbells) errors.dumbbells = 'Escribe los pesos en kg separados por espacios. Ejemplo: 5 7,5 10';
+  const gear: Partial<Profile> = {};
+  if (place === 'casa') {
+    const dumbbells = parseDumbbells(f.dumbbells);
+    if (dumbbells) gear.dumbbells = dumbbells;
+    else errors.dumbbells = 'Escribe los pesos en kg separados por espacios. Ejemplo: 5 7,5 10';
+  } else if (place === 'gym') {
+    gear.barKg = num('barKg', 5, 30, 'kg');
+    gear.machineStep = num('machineStep', 0.5, 25, 'kg');
+  }
+  const goals: Partial<Profile> = {};
+  if (!auto) {
+    goals.proteinMin = num('proteinMin', 40, 300, 'g');
+    goals.proteinMax = num('proteinMax', 40, 300, 'g');
+    goals.waterMl = Math.round(num('waterL', 1, 5, 'litros') * 1000);
+    if (!errors.proteinMax && !errors.proteinMin && goals.proteinMax < goals.proteinMin) errors.proteinMax = 'El máximo no puede ser menor que el mínimo.';
+  }
   if (lose && !errors.goalKg && !errors.startKg && goalKg >= startKg) errors.goalKg = 'El objetivo debe ser menor que el peso inicial.';
   if (!errors.goalKg && !errors.heightCm) {
-    const healthyMin = Math.ceil(18.5 * (heightCm / 100) ** 2);
+    const [healthyMin] = healthyRange(heightCm);
     if (goalKg < healthyMin) errors.goalKg = `Para tu estatura, elige ${healthyMin} kg o más.`;
   }
-  if (!errors.proteinMax && !errors.proteinMin && proteinMax < proteinMin) errors.proteinMax = 'El máximo no puede ser menor que el mínimo.';
   return {
     errors,
-    values: { name: f.name.trim(), startKg, goalKg, heightCm, proteinMin, proteinMax, waterMl, dumbbells: dumbbells ?? [], medication: f.medication.trim() },
+    age,
+    values: { name: f.name.trim(), startKg, goalKg, heightCm, autoGoals: auto, ...gear, ...goals, medication: f.medication.trim() },
   };
 }
 

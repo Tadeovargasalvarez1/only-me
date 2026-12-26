@@ -2,7 +2,8 @@ import { router } from 'expo-router';
 import { Platform, Switch } from 'react-native';
 import { C } from '@/components/theme';
 import { attempt, Card, Heading, ListRow, Screen, T } from '@/components/ui';
-import { latestWeight, saveProfile, useDb, useProfile } from '@/lib/db';
+import { latestWeight, saveProfile, useDb, useProfile, useToday } from '@/lib/db';
+import { ageOf } from '@/lib/goals';
 import { capitalize } from '@/lib/dates';
 import { DEVICE } from '@/lib/device';
 import { fmt, type Profile } from '@/lib/profile';
@@ -20,6 +21,8 @@ const PREFS = ALL_PREFS.filter((x) => !web || x.key !== 'haptics');
 export default function ProfileScreen() {
   const p = useProfile();
   const weight = useDb(latestWeight);
+  const today = useToday();
+  const goalSource = !p.autoGoals ? 'Escrita por ti' : p.born ? 'Calculada para ti' : 'Añade tu edad para calcularla';
   const edit = () => router.push('/editar-perfil');
   const value = (t: string) => <T color={C.muted} style={{ maxWidth: '50%', textAlign: 'right' }}>{t}</T>;
   return (
@@ -28,14 +31,17 @@ export default function ProfileScreen() {
       <Card style={{ paddingVertical: 4 }}>
         <ListRow icon="scale" title="Peso actual" detail={weight ? 'Toca para registrar uno nuevo' : 'Sin registros: se usa el inicial'} right={value(`${fmt(weight?.value ?? p.startKg)} kg`)} onPress={() => router.push('/registrar/medida?kind=peso')} />
         <ListRow icon="flag" title="Peso objetivo" right={value(`${fmt(p.goalKg)} kg`)} onPress={edit} />
-        <ListRow icon="ruler" title="Estatura" right={value(`${fmt(p.heightCm)} cm`)} onPress={edit} last />
+        <ListRow icon="ruler" title="Estatura" right={value(`${fmt(p.heightCm)} cm`)} onPress={edit} />
+        <ListRow icon="person" title="Edad" right={value(p.born ? `${ageOf(p.born, today)} años` : 'Añadir')} onPress={edit} last />
       </Card>
       <Card style={{ paddingVertical: 4 }}>
         <ListRow icon="flag" title="Tu objetivo" detail={`${FOCUS[p.focus].name}. ${PLACES.find((x) => x.id === p.place)!.label}`} onPress={() => router.push('/objetivo')} />
         <ListRow icon="dumbbell" title="Nivel" right={value(capitalize(p.level))} onPress={edit} />
-        <ListRow icon="dumbbell" title="Mancuernas" right={value(p.dumbbells.length ? `${p.dumbbells.map((d) => fmt(d, 2)).join(' · ')} kg` : 'Añadir pesos')} onPress={edit} />
-        <ListRow icon="food" title="Proteína diaria" right={value(`${fmt(p.proteinMin)}-${fmt(p.proteinMax)} g`)} onPress={edit} />
-        <ListRow icon="water" title="Agua diaria" right={value(`${fmt(p.waterMl / 1000, 2)} L`)} onPress={edit} last />
+        {p.place === 'gym' && <ListRow icon="dumbbell" title="Tu gimnasio" detail={`Barra de ${fmt(p.barKg, 2)} kg, máquinas de ${fmt(p.machineStep, 2)} en ${fmt(p.machineStep, 2)}`} onPress={edit} />}
+        {p.place === 'casa' && <ListRow icon="dumbbell" title="Mancuernas" right={value(p.dumbbells.length ? `${p.dumbbells.map((d) => fmt(d, 2)).join(' · ')} kg` : 'Añadir pesos')} onPress={edit} />}
+        {p.place !== 'libre' && <ListRow icon="chart" title="Tus pesos" detail="Con cuánto empiezas y cuándo subir" onPress={() => router.push('/cargas')} />}
+        <ListRow icon="food" title="Proteína diaria" detail={goalSource} right={value(`${fmt(p.proteinMin)}-${fmt(p.proteinMax)} g`)} onPress={edit} />
+        <ListRow icon="water" title="Agua diaria" detail={goalSource} right={value(`${fmt(p.waterMl / 1000, 2)} L`)} onPress={edit} last />
       </Card>
 
       <Heading>Preferencias</Heading>

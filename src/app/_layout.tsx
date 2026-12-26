@@ -27,7 +27,8 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
 const theme = { ...DarkTheme, colors: { ...DarkTheme.colors, background: C.bg, card: C.bg, primary: C.accent, text: C.ink, border: C.line } };
 
 // En la web el navegador no anima el paso entre pantallas; en iPhone lo hace el sistema.
-const webLayout = ({ children }: { children: ReactNode }) => <Animated.View entering={FadeInRight.duration(260).easing(EASE_OUT).withInitialValues({ transform: [{ translateX: 28 }] })} style={{ flex: 1 }}>{children}</Animated.View>;
+// Sin withInitialValues: Reanimated borra esas animaciones a los 1,3 s y, si la pantalla tardó en mostrarse, se queda oculta.
+const webLayout = ({ children }: { children: ReactNode }) => <Animated.View entering={FadeInRight.duration(260).easing(EASE_OUT)} style={{ flex: 1 }}>{children}</Animated.View>;
 
 export default function RootLayout() {
   const { onboarded } = useProfile();
@@ -59,6 +60,7 @@ export default function RootLayout() {
           <Stack.Screen name="ejercicio/[id]" options={{ title: '' }} />
           <Stack.Screen name="ejercicios" options={{ title: 'Ejercicios' }} />
           <Stack.Screen name="objetivo" options={{ title: 'Tu objetivo' }} />
+          <Stack.Screen name="cargas" options={{ title: 'Tus pesos' }} />
           <Stack.Screen name="historial/[id]" options={{ title: 'Sesión' }} />
           <Stack.Screen name="foto/[id]" options={{ title: 'Foto de progreso' }} />
           <Stack.Screen name="registrar/medida" options={{ ...sheet, sheetAllowedDetents: [0.62, 0.95] }} />

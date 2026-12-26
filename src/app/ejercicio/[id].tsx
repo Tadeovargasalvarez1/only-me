@@ -3,10 +3,11 @@ import { useState } from 'react';
 import { View } from 'react-native';
 import { Figure } from '@/components/Figure';
 import { C } from '@/components/theme';
-import { RestTimer, restFor, SetLogger, Technique, type Rest } from '@/components/training';
+import { AdviceCard, RestTimer, restFor, SetLogger, Technique, type Rest } from '@/components/training';
 import { Button, Empty, Screen, T } from '@/components/ui';
-import { activeSession, useDb, useProfile } from '@/lib/db';
+import { activeSession, lastSets, useDb, useProfile } from '@/lib/db';
 import { exerciseById, repsLabel } from '@/lib/exercises';
+import { advise } from '@/lib/loads';
 import { setsFor } from '@/lib/plan';
 import { programOf, routineExercises, routineWith } from '@/lib/programs';
 
@@ -14,6 +15,7 @@ export default function ExerciseDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const p = useProfile();
   const active = useDb(activeSession);
+  const last = useDb(() => lastSets(id), [id]);
   // Con un entrenamiento abierto manda su plan; si no, el actual. Fuera del plan se muestra la dosis general.
   const open = active && active.kind !== 'caminata' ? { ...active, kind: active.kind } : null;
   const program = open ? programOf(open.plan, p.level) : p;
@@ -33,6 +35,7 @@ export default function ExerciseDetail() {
         <T v="strong" color={C.accent}>{setsFor(e, p.level, false)} series × {repsLabel(e)}</T>
         <T color={C.muted}>{e.muscles}</T>
       </View>
+      {!active && planned && <AdviceCard advice={advise(planned, last, p)} />}
       {session ? <SetLogger session={session} exercise={e} onRest={(s) => setRest(restFor(s))} /> : !active && (planned ? <Button icon="play" label={`Registrar series en la Rutina ${routine}`} onPress={() => router.push(`/sesion?kind=${routine}&ejercicio=${e.id}`)} /> : <T v="small" color={C.muted}>Este ejercicio no está en tu plan actual. Puedes cambiar de objetivo o de lugar en Entreno.</T>)}
       <View style={{ height: 6 }} />
       <Technique exercise={e} />

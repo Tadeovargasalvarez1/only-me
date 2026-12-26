@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Platform, View } from 'react-native';
 import { Figure } from '@/components/Figure';
+import { LoadFields } from '@/components/LoadFields';
 import { PlanPicker } from '@/components/PlanPicker';
 import { ProfileFields, useProfileForm } from '@/components/ProfileForm';
 import { StopSigns } from '@/components/safety';
@@ -9,6 +10,7 @@ import { attempt, Button, haptic, ListRow, Card, Screen, T } from '@/components/
 import { saveProfile, useProfile } from '@/lib/db';
 import { DEVICE } from '@/lib/device';
 import { askPermission, canNotify, syncReminders } from '@/lib/notifications';
+import { mergeLoads, weightedExercises } from '@/lib/loads';
 import type { Profile } from '@/lib/profile';
 
 // En iPhone, la app de la pantalla de inicio y Safari guardan sus datos por separado.
@@ -17,9 +19,12 @@ const inBrowserTab = Platform.OS === 'web' && !window.matchMedia('(display-mode:
 export default function Welcome() {
   const p = useProfile();
   const [plan, setPlan] = useState({ focus: p.focus, place: p.place });
-  const f = useProfileForm(p, plan.focus);
+  const f = useProfileForm(p, plan);
   const [step, setStep] = useState(0);
   const [values, setValues] = useState<Partial<Profile>>({});
+  const [texts, setTexts] = useState<Record<string, string>>({});
+  const loads = mergeLoads({}, texts);
+  const draft = { ...p, ...values, ...plan };
 
   // El perfil se guarda una sola vez, al final: hasta entonces no hay registros a medias.
   const finish = async (withReminders: boolean) => {
@@ -29,7 +34,7 @@ export default function Welcome() {
     } catch (e) {
       console.warn(e);
     }
-    if (!attempt(() => saveProfile({ ...values, ...plan, onboarded: true, programStart: p.programStart, reminders: { ...p.reminders, on } }))) return;
+    if (!attempt(() => saveProfile({ ...values, ...plan, startLoads: plan.place === 'gym' ? loads! : {}, onboarded: true, programStart: p.programStart, reminders: { ...p.reminders, on } }))) return;
     haptic.success();
     void syncReminders();
   };
@@ -46,23 +51,31 @@ export default function Welcome() {
     );
   if (step === 1)
     return (
-      <Screen key="1" top footer={<><Button label="Continuar" onPress={() => { const v = f.submit(); if (v) { setValues(v); setStep(2); } }} /><Button tone="plain" label="Volver" onPress={() => setStep(0)} /></>}>
+      <Screen key="1" top footer={<><Button label="Continuar" onPress={() => { const v = f.submit(); if (v) { setValues(v); setStep(plan.place === 'gym' ? 2 : 3); } }} /><Button tone="plain" label="Volver" onPress={() => setStep(0)} /></>}>
         <T v="title">Tus datos</T>
-        <T color={C.muted}>Revísalos: no salen de este {DEVICE}.</T>
+        <T color={C.muted}>Con ellos calculamos tu agua y tu proteína. No salen de este {DEVICE}.</T>
         <ProfileFields f={f} />
         {Object.keys(f.errors).length > 0 && <T v="small" color={C.danger}>Corrige los datos marcados para continuar.</T>}
       </Screen>
     );
   if (step === 2)
     return (
-      <Screen key="2" top footer={<><Button label="Entendido" onPress={() => (canNotify ? setStep(3) : void finish(false))} /><Button tone="plain" label="Volver" onPress={() => setStep(1)} /></>}>
+      <Screen key="2" top footer={<><Button label="Continuar" disabled={!loads} onPress={() => setStep(3)} /><Button tone="plain" label="Volver" onPress={() => setStep(1)} /></>}>
+        <T v="title">¿Con qué peso empiezas?</T>
+        <T color={C.muted}>{draft.level === 'principiante' ? 'Te sugerimos pesos prudentes para tu primera sesión. Si ya sabes cuánto levantas, cámbialos.' : 'Escribe lo que levantas hoy. Lo que no recuerdes, déjalo vacío y anótalo al entrenar.'} Desde ahí, la app te dirá cuándo subir.</T>
+        <LoadFields exercises={weightedExercises(draft)} p={draft} texts={texts} onChange={setTexts} />
+      </Screen>
+    );
+  if (step === 3)
+    return (
+      <Screen key="3" top footer={<><Button label="Entendido" onPress={() => (canNotify ? setStep(4) : void finish(false))} /><Button tone="plain" label="Volver" onPress={() => setStep(plan.place === 'gym' ? 2 : 1)} /></>}>
         <T v="title">Primero, tu salud</T>
         <T color={C.muted}>onlyme organiza tu entrenamiento. No es un dispositivo médico ni reemplaza a tu médico. Si tienes una condición de salud o tomas medicación, consulta antes de empezar.</T>
         <StopSigns />
       </Screen>
     );
   return (
-    <Screen key="3" top footer={<><Button icon="bell" label="Activar recordatorios" onPress={() => void finish(true)} /><Button tone="plain" label="Ahora no" onPress={() => void finish(false)} /></>}>
+    <Screen key="4" top footer={<><Button icon="bell" label="Activar recordatorios" onPress={() => void finish(true)} /><Button tone="plain" label="Ahora no" onPress={() => void finish(false)} /></>}>
       <T v="title">¿Te avisamos?</T>
       <T color={C.muted}>Si aceptas, el {DEVICE} te pedirá permiso para mostrar estos recordatorios. Puedes cambiar los horarios o apagarlos en Perfil. La app funciona igual sin ellos.{Platform.OS === 'web' && ' El servicio de avisos solo sabrá a qué horas avisarte, no de qué.'}</T>
       <Card style={{ paddingVertical: 4 }}>

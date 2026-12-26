@@ -4,6 +4,8 @@ import { addDays, clock, longDate, mondayOf } from './dates.ts';
 import { EXERCISES, exerciseById } from './exercises.ts';
 import { durationLabel, nextWeight, planFor, routineMinutes, sessionMinutes, setsFor, weekPlan } from './plan.ts';
 import { defaultProfile, formFromProfile, parseDecimal, parseDumbbells, validateProfile } from './profile.ts';
+import { ageOf, bornFrom, goalsFor } from './goals.ts';
+import { advise, changeLoad, mergeLoads, startLoad, weightedExercises } from './loads.ts';
 import { IDEAS, ideaFoods, ideaProtein, ideasFor } from './ideas.ts';
 import { MEAL_SLOTS } from './foods.ts';
 import { exercisesFor, FOCUS, FOCUS_IDS, isStrength, MUSCLE_IDS, PLACES, planKey, programOf, routineExercises, routineWith } from './programs.ts';
@@ -66,12 +68,22 @@ test('validación de formularios', () => {
   assert.deepEqual(parseDumbbells('10, 5 7,5'), [5, 7.5, 10]);
   assert.deepEqual(parseDumbbells(''), []);
   assert.equal(parseDumbbells('5 x'), null);
-  const form = formFromProfile({ ...defaultProfile(START), dumbbells: [5, 7.5] });
-  assert.deepEqual(validateProfile(form).errors, {});
-  assert.deepEqual(validateProfile(form).values.dumbbells, [5, 7.5]);
-  assert.ok(validateProfile({ ...form, goalKg: '99' }).errors.goalKg);
-  assert.ok(validateProfile({ ...form, goalKg: '40' }).errors.goalKg);
-  assert.ok(validateProfile({ ...form, proteinMax: '100' }).errors.proteinMax);
+  const home = { lose: true, place: 'casa', auto: false } as const;
+  assert.equal(formFromProfile({ ...P, waterMl: 1750 }, 30).waterL, '1,75');
+  const form = formFromProfile({ ...defaultProfile(START), onboarded: true, dumbbells: [5, 7.5] }, 30);
+  assert.deepEqual(validateProfile(form, home).errors, {});
+  assert.deepEqual(validateProfile(form, home).values.dumbbells, [5, 7.5]);
+  assert.deepEqual(Object.keys(validateProfile(formFromProfile(defaultProfile(START), null), home).errors).sort(), ['age', 'goalKg', 'heightCm', 'startKg'], 'al empezar hay que escribir los datos propios');
+  assert.ok(validateProfile({ ...form, age: '17' }, home).errors.age);
+  assert.ok(validateProfile({ ...form, age: '30,5' }, home).errors.age);
+  assert.ok(validateProfile({ ...form, goalKg: '99' }, home).errors.goalKg);
+  assert.ok(validateProfile({ ...form, goalKg: '40' }, home).errors.goalKg);
+  assert.ok(validateProfile({ ...form, proteinMax: '100' }, home).errors.proteinMax);
+  // Lo que no se pregunta no bloquea ni se guarda.
+  const gym = validateProfile({ ...form, dumbbells: 'x', proteinMax: 'x', waterL: '' }, { lose: true, place: 'gym', auto: true });
+  assert.deepEqual(gym.errors, {});
+  assert.ok(!('dumbbells' in gym.values) && !('proteinMin' in gym.values) && gym.values.barKg === 20 && gym.values.machineStep === 5);
+  assert.deepEqual(validateProfile({ ...form, barKg: 'x', dumbbells: 'x' }, { lose: true, place: 'libre', auto: true }).errors, {});
 });
 
 test('recordatorios: solo futuros, sin domingos y sin lo ya hecho hoy', () => {
@@ -173,9 +185,9 @@ test('peso: también sirve para subir o mantenerse', () => {
   assert.ok(weightSummary(60, 66, 59).startsWith('Estás 1 kg por debajo'));
   const up = milestones({ startKg: 60, goalKg: 66, weights: [{ date: '2027-01-01', value: 61 }, { date: '2027-02-01', value: 66 }], strength: [], walks: [], proteinDays: [], waterDays: [] });
   assert.equal(up.find((m) => m.id === 'objetivo')?.date, '2027-02-01');
-  const form = formFromProfile({ ...P, goalKg: 100 });
-  assert.ok(validateProfile(form).errors.goalKg);
-  assert.deepEqual(validateProfile(form, false).errors, {});
+  const form = formFromProfile({ ...P, onboarded: true, goalKg: 100 }, 30);
+  assert.ok(validateProfile(form, { lose: true, place: 'casa', auto: true }).errors.goalKg);
+  assert.deepEqual(validateProfile(form, { lose: false, place: 'casa', auto: true }).errors, {});
   assert.equal(nextWeight(40, 1, [], 2.5), 42.5);
 });
 
@@ -186,4 +198,75 @@ test('ideas de comida: ingredientes conocidos, proteína real y opciones para ca
   }
   assert.equal(new Set(IDEAS.map((i) => i.id)).size, IDEAS.length);
   assert.ok(MEAL_SLOTS.every((s) => ideasFor(s).length >= 4 && ideasFor(s)[0].cost === 1));
+});
+
+test('edad: avanza sola en el aniversario', () => {
+  const born = bornFrom(30, '2026-12-26');
+  assert.equal(ageOf(born, '2026-12-26'), 30);
+  assert.equal(ageOf(born, '2027-12-25'), 30);
+  assert.equal(ageOf(born, '2027-12-26'), 31);
+});
+
+test('metas: dependen del peso, la estatura, la edad y el objetivo', () => {
+  const base = { kg: 70, heightCm: 170, age: 30, focus: 'recomponer' } as const;
+  assert.deepEqual(goalsFor(base), { proteinMin: 100, proteinMax: 125, waterMl: 2000 });
+  assert.equal(goalsFor({ ...base, focus: 'musculo' }).proteinMin, 110);
+  assert.deepEqual(goalsFor({ ...base, focus: 'musculo', age: 70 }), { proteinMin: 85, proteinMax: 110, waterMl: 2000 });
+  // Más peso sube las metas hasta un IMC de 30; con más estatura, el tope es más alto.
+  assert.ok(goalsFor({ ...base, kg: 85 }).waterMl > goalsFor(base).waterMl);
+  assert.deepEqual(goalsFor({ ...base, kg: 120 }), goalsFor({ ...base, kg: 160 }));
+  assert.ok(goalsFor({ ...base, kg: 120, heightCm: 185 }).proteinMin > goalsFor({ ...base, kg: 120 }).proteinMin);
+  assert.equal(goalsFor({ ...base, kg: 45, heightCm: 150 }).waterMl, 1500);
+  assert.equal(goalsFor({ ...base, kg: 45, heightCm: 150, age: 80 }).waterMl, 2000);
+  assert.equal(goalsFor({ ...base, kg: 300, heightCm: 230 }).waterMl, 3500);
+});
+
+const GYM = { ...P, place: 'gym' as const, dumbbells: [3, 4] };
+const sets = (kg: number | null, ...reps: number[]) => reps.map((r) => ({ kg, reps: r }));
+
+test('peso inicial: prudente para quien empieza, el suyo para quien ya entrena', () => {
+  for (const place of ['casa', 'gym'] as const) for (const focus of FOCUS_IDS) {
+    const program = { place, focus, level: 'principiante' } as const;
+    for (const e of [...weightedExercises(program), ...MUSCLE_IDS.flatMap((m) => routineExercises(m, program)).filter((x) => x.usesWeight)]) {
+      const kg = startLoad(e, { ...P, place });
+      assert.ok(kg !== null && kg > 0 && kg <= 45, `${place} ${e.id}: ${kg}`);
+    }
+  }
+  assert.equal(startLoad(exerciseById('press-banca')!, GYM), 20);
+  assert.equal(startLoad(exerciseById('press-banca')!, { ...GYM, barKg: 15 }), 15);
+  assert.equal(startLoad(exerciseById('prensa')!, { ...GYM, startLoads: { prensa: 80 } }), 80);
+  assert.equal(startLoad(exerciseById('prensa')!, { ...GYM, level: 'intermedio' }), null);
+  assert.equal(startLoad(exerciseById('curl-biceps')!, { ...P, dumbbells: [6, 10] }), 6, 'en casa, solo mancuernas que tiene');
+  assert.equal(startLoad(exerciseById('plancha')!, GYM), null);
+  assert.deepEqual(weightedExercises({ place: 'libre', focus: 'fuerza', level: 'principiante' }), []);
+});
+
+test('en el gimnasio, los saltos son los del gimnasio y no los de tus mancuernas', () => {
+  assert.equal(changeLoad(exerciseById('press-hombros')!, 4, 1, GYM), 6.5);
+  assert.equal(changeLoad(exerciseById('press-hombros')!, 3, 1, { ...GYM, place: 'casa' }), 4);
+  assert.equal(changeLoad(exerciseById('prensa')!, 40, 1, GYM), 45);
+  assert.equal(changeLoad(exerciseById('press-banca')!, 40, 1, GYM), 42.5);
+});
+
+test('progresión: sube, repite o baja según la última sesión', () => {
+  const press = exerciseById('press-banca')!; // 3 series de 8-10
+  const does = (last: ReturnType<typeof sets>, easy = false) => { const a = advise(press, last, GYM, easy); return [a.kind, a.kg]; };
+  assert.deepEqual(does([]), ['inicio', 20]);
+  assert.deepEqual(does(sets(40, 10, 10, 10)), ['sube', 42.5]);
+  assert.deepEqual(does(sets(40, 10, 10, 9)), ['igual', 40]);
+  assert.deepEqual(does(sets(40, 10, 10)), ['igual', 40], 'faltó una serie');
+  assert.deepEqual(does([...sets(40, 10, 10, 10), ...sets(30, 12)]), ['sube', 42.5], 'el calentamiento no cuenta');
+  assert.deepEqual(does(sets(20, 10, 10, 10)), ['igual', 20], 'un salto de más del 10 % pide dos repeticiones más');
+  assert.deepEqual(does(sets(20, 12, 12, 12)), ['sube', 22.5]);
+  assert.deepEqual(does(sets(40, 5, 5, 4)), ['baja', 37.5]);
+  assert.deepEqual(does(sets(40, 10, 10, 10), true), ['igual', 40], 'con poca energía no se sube');
+  assert.deepEqual(does(sets(null, 10, 10, 10)), ['inicio', 20]);
+  assert.equal(advise(exerciseById('curl-biceps')!, sets(10, 15, 15, 15), { ...P, dumbbells: [5, 10] }).kg, 10, 'no hay mancuerna más pesada');
+  assert.ok(advise(exerciseById('plancha')!, sets(null, 30, 30, 30), GYM).text.includes('Suma 5 segundos'));
+});
+
+test('pesos escritos a mano: vacío vuelve al sugerido y un error no se guarda', () => {
+  assert.deepEqual(mergeLoads({ prensa: 40, 'press-banca': 30 }, { prensa: '', 'remo-polea': '32,5' }), { 'press-banca': 30, 'remo-polea': 32.5 });
+  assert.equal(mergeLoads({}, { prensa: 'x' }), null);
+  assert.equal(mergeLoads({}, { prensa: '900' }), null);
 });

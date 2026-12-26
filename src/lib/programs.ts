@@ -22,7 +22,7 @@ export const FOCUS: Record<Focus, FocusInfo> = {
   recomponer: {
     name: 'Perder grasa y ganar músculo',
     who: 'Si empiezas, o vuelves después de un tiempo, y quieres cambiar tu cuerpo sin prisa.',
-    how: ['Elige un peso con el que podrías hacer 2 o 3 repeticiones más al terminar la serie.', 'Cuando llegues al máximo de repeticiones en todas las series, sube un poco el peso.'],
+    how: ['Elige un peso con el que podrías hacer 2 o 3 repeticiones más al terminar la serie.', 'Cuando llegues al máximo de repeticiones en todas las series, sube un poco el peso. La app te avisa.'],
     why: 'Al bajar de peso también se pierde músculo. Entrenar fuerza ayuda a conservarlo y a perder más grasa.',
     food: 'Come suficiente proteína y evita recortes bruscos de comida.',
     week: [null, 'F', [20, 30], 'F', [20, 30], 'F', [30, 40]],
@@ -173,5 +173,10 @@ export const SOURCES = [
   { title: 'Series por semana en personas entrenadas, ensayo de 2025', url: 'https://pubmed.ncbi.nlm.nih.gov/39665246/' },
   { title: 'De 16 a 32 series semanales en personas entrenadas, ensayo de 2019', url: 'https://pubmed.ncbi.nlm.nih.gov/31868813/' },
   { title: 'Series por sesión, análisis preliminar de 2025', url: 'https://sportrxiv.org/index.php/server/preprint/view/537' },
+  { title: 'Cuándo subir el peso, Colegio Americano de Medicina del Deporte, 2009', url: 'https://pubmed.ncbi.nlm.nih.gov/19204579/' },
+  { title: 'Proteína y ejercicio, Sociedad Internacional de Nutrición Deportiva, 2017', url: 'https://pubmed.ncbi.nlm.nih.gov/28642676/' },
+  { title: 'Proteína en mayores de 65 años, grupo PROT-AGE, 2013', url: 'https://doi.org/10.1016/j.jamda.2013.05.021' },
+  { title: 'Agua al día en adultos, Autoridad Europea de Seguridad Alimentaria', url: 'https://www.efsa.europa.eu/en/topics/topic/dietary-reference-values' },
+  { title: 'Hidratación en personas mayores, guía ESPEN de 2022', url: 'https://pubmed.ncbi.nlm.nih.gov/35306388/' },
   { title: 'Proteína y músculo, revisión de 2018', url: 'https://doi.org/10.1136/bjsports-2017-097608' },
 ];

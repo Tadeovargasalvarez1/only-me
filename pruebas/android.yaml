@@ -13,6 +13,17 @@ appId: com.forma85.app
 - inputText: "Prueba"
 - takeScreenshot: 02-teclado
 - hideKeyboard
+- tapOn: "Edad, en años"
+- inputText: "30"
+- tapOn: "Estatura, en cm"
+- inputText: "170"
+- hideKeyboard
+- tapOn: "Peso inicial, en kg"
+- inputText: "80"
+- hideKeyboard
+- tapOn: "Peso objetivo, en kg"
+- inputText: "72"
+- hideKeyboard
 - tapOn: "Continuar"
 - tapOn: "Entendido"
 - tapOn: "Activar recordatorios"

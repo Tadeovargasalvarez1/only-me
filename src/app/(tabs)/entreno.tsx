@@ -26,7 +26,8 @@ export default function Training() {
     <Screen top>
       <T v="title">Entreno</T>
       <Card style={{ paddingVertical: 4, backgroundColor: C.sageSoft }}>
-        <ListRow icon="flag" iconBg={C.card} title={FOCUS[p.focus].name} detail={`${PLACES.find((x) => x.id === p.place)!.label}. Toca para cambiar tu objetivo`} onPress={() => router.push('/objetivo')} last />
+        <ListRow icon="flag" iconBg={C.card} title={FOCUS[p.focus].name} detail={`${PLACES.find((x) => x.id === p.place)!.label}. Toca para cambiar tu objetivo`} onPress={() => router.push('/objetivo')} last={p.place === 'libre'} />
+        {p.place !== 'libre' && <ListRow icon="chart" iconBg={C.card} title="Tus pesos" detail="Con cuánto empiezas y cuándo subir" onPress={() => router.push('/cargas')} last />}
       </Card>
       <Segmented options={[{ id: 'A', label: 'Rutina A' }, { id: 'B', label: 'Rutina B' }, { id: 'musculo', label: 'Por músculo' }]} value={tab} onChange={setPicked} />
       {tab === 'musculo' && (

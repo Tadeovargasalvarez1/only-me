@@ -4,10 +4,12 @@ import { TextInput, View } from 'react-native';
 import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { clock } from '@/lib/dates';
-import { lastSet, removeSet, saveSet, setsOf, useDb, useProfile, type Session } from '@/lib/db';
+import { lastSets, removeSet, saveSet, setsOf, useDb, useProfile, type Session } from '@/lib/db';
 import { repsLabel, type Exercise } from '@/lib/exercises';
-import { MAX_KG, nextWeight, setsFor } from '@/lib/plan';
+import { advise, changeLoad, loadError, type Advice } from '@/lib/loads';
+import { setsFor } from '@/lib/plan';
 import { fmt, parseDecimal } from '@/lib/profile';
+import { programOf } from '@/lib/programs';
 import { Figure } from './Figure';
 import { Icon } from './Icon';
 import { Check, Roll } from './motion';
@@ -103,6 +105,18 @@ export function Technique({ exercise }: { exercise: Exercise }) {
   );
 }
 
+/** Qué peso toca y por qué. */
+export function AdviceCard({ advice: a }: { advice: Advice }) {
+  if (!a.text) return null;
+  const color = a.kind === 'baja' ? C.clay : C.accent;
+  return (
+    <Row style={{ backgroundColor: a.kind === 'baja' ? C.claySoft : C.sageSoft, borderRadius: 22, padding: 14 }}>
+      <Icon name={a.kind === 'sube' ? 'up' : a.kind === 'baja' ? 'down' : 'flag'} size={18} color={color} />
+      <T v="small" style={{ flex: 1 }}>{a.text}</T>
+    </Row>
+  );
+}
+
 function Dial({ label, hint, name, onStep, children }: { label: string; hint: string; name: string; onStep: (dir: 1 | -1) => void; children: ReactNode }) {
   const move = (dir: 1 | -1) => { haptic.tick(); onStep(dir); };
   return (
@@ -121,12 +135,16 @@ function Dial({ label, hint, name, onStep, children }: { label: string; hint: st
 /** Registro de series. El peso y las repeticiones elegidos se aplican a la siguiente serie que marques. */
 export function SetLogger({ session, exercise: e, onRest }: { session: Session; exercise: Exercise; onRest: (seconds: number) => void }) {
   const p = useProfile();
-  const { rows, last } = useDb(() => ({ rows: setsOf(session.id).filter((r) => r.exercise_id === e.id), last: lastSet(e.id, session.id) }), [session.id, e.id]);
-  const recent = rows[rows.length - 1] ?? last;
-  const [kgText, setKgText] = useState(recent?.kg != null ? fmt(recent.kg, 2) : '');
-  const [reps, setReps] = useState(recent?.reps ?? e.repsMax);
-  const kg = kgText.trim() === '' ? null : parseDecimal(kgText);
-  const kgError = kgText.trim() !== '' && (kg === null || kg > MAX_KG);
+  // Manda el lugar de esta sesión: en el gimnasio no valen las mancuernas de casa.
+  const here = { ...p, place: programOf(session.plan, p.level).place };
+  const { rows, before } = useDb(() => ({ rows: setsOf(session.id).filter((r) => r.exercise_id === e.id), before: lastSets(e.id, session.id) }), [session.id, e.id]);
+  const last = before[0];
+  const advice = advise(e, before, here, session.adapted === 1);
+  const recent = rows[rows.length - 1] ?? advice;
+  const [kgText, setKgText] = useState(recent.kg != null ? fmt(recent.kg, 2) : '');
+  const [reps, setReps] = useState(recent.reps);
+  const kg = parseDecimal(kgText);
+  const kgError = loadError(kgText);
   const planned = setsFor(e, p.level, session.adapted === 1);
   const total = Math.max(planned, ...rows.map((r) => r.set_no));
   const seconds = e.unit === 'seg';
@@ -145,9 +163,10 @@ export function SetLogger({ session, exercise: e, onRest }: { session: Session; 
 
   return (
     <View style={{ gap: 12 }}>
+      <AdviceCard advice={advice} />
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {e.usesWeight && (
-          <Dial label="Peso" name="peso" hint={e.weightHint ?? ''} onStep={(dir) => setKgText(fmt(nextWeight(kg, dir, e.gear === 'gym' ? [] : p.dumbbells, e.gear === 'gym' ? 2.5 : undefined), 2))}>
+          <Dial label="Peso" name="peso" hint={e.weightHint ?? ''} onStep={(dir) => setKgText(fmt(changeLoad(e, kg, dir, here), 2))}>
             <Row style={{ justifyContent: 'center', gap: 4 }}>
               <TextInput value={kgText} onChangeText={setKgText} keyboardType="decimal-pad" keyboardAppearance="dark" selectionColor={C.accent} placeholder="0" placeholderTextColor="#6F766A" selectTextOnFocus accessibilityLabel="Peso utilizado en kilos" maxFontSizeMultiplier={1.2} style={{ width: 72, fontSize: 32, fontWeight: '600', fontFamily: ROUNDED, color: kgError ? C.danger : C.ink, textAlign: 'right', padding: 0 }} />
               <T color={C.muted}>kg</T>
@@ -158,12 +177,12 @@ export function SetLogger({ session, exercise: e, onRest }: { session: Session; 
           <Roll value={reps}><T style={{ fontSize: 32, lineHeight: 40, fontWeight: '600', fontFamily: ROUNDED, textAlign: 'center' }} maxFontSizeMultiplier={1.2} accessibilityLiveRegion="polite">{reps}</T></Roll>
         </Dial>
       </View>
-      {kgError && <T v="small" color={C.danger}>Escribe un peso entre 0 y {MAX_KG} kg.</T>}
+      {kgError && <T v="small" color={C.danger}>{kgError}</T>}
       <Card style={{ padding: 8, gap: 2 }}>
         {Array.from({ length: total }, (_, i) => i + 1).map((n) => {
           const row = rows.find((r) => r.set_no === n);
           return (
-            <Press key={n} disabled={!row && kgError} onPress={() => toggle(n, !!row)} accessibilityRole="checkbox" accessibilityState={{ checked: !!row }} accessibilityLabel={row ? `Serie ${n} completada. Toca para deshacer` : `Marcar serie ${n} como completada`}
+            <Press key={n} disabled={!row && !!kgError} onPress={() => toggle(n, !!row)} accessibilityRole="checkbox" accessibilityState={{ checked: !!row }} accessibilityLabel={row ? `Serie ${n} completada. Toca para deshacer` : `Marcar serie ${n} como completada`}
               style={{ flexDirection: 'row', alignItems: 'center', minHeight: 60, paddingHorizontal: 14, borderRadius: 22, backgroundColor: n === next ? C.sageSoft : 'transparent' }}>
               <View style={{ flex: 1 }}>
                 <T v="strong" color={row || n === next ? C.ink : C.muted}>Serie {n}</T>
