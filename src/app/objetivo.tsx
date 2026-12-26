@@ -1,9 +1,8 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Linking } from 'react-native';
 import { PlanPicker } from '@/components/PlanPicker';
 import { C } from '@/components/theme';
-import { attempt, Button, Card, haptic, Heading, ListRow, Screen, T } from '@/components/ui';
+import { attempt, Button, haptic, Heading, Screen, SourceList, T } from '@/components/ui';
 import { activeSession, saveProfile, useDb, useProfile } from '@/lib/db';
 import { syncReminders } from '@/lib/notifications';
 import { losesWeight, SOURCES } from '@/lib/programs';
@@ -11,8 +10,8 @@ import { losesWeight, SOURCES } from '@/lib/programs';
 export default function GoalScreen() {
   const p = useProfile();
   const active = useDb(activeSession);
-  const [plan, setPlan] = useState({ focus: p.focus, place: p.place });
-  const changed = plan.focus !== p.focus || plan.place !== p.place;
+  const [plan, setPlan] = useState({ focus: p.focus, place: p.place, priorities: p.priorities });
+  const changed = plan.focus !== p.focus || plan.place !== p.place || plan.priorities.join() !== p.priorities.join();
   const save = () => {
     if (!attempt(() => saveProfile(plan))) return;
     haptic.success();
@@ -28,9 +27,7 @@ export default function GoalScreen() {
       <T v="small" color={C.muted}>Son pautas generales para adultos sanos. Con una lesión, una enfermedad, un embarazo o si tomas medicación, consulta antes con tu médico.</T>
       <Button tone="plain" icon="heart" label="Entrena con seguridad" onPress={() => router.push('/seguridad')} />
       <Heading>En qué se basa</Heading>
-      <Card style={{ paddingVertical: 4 }}>
-        {SOURCES.map((s, i) => <ListRow key={s.url} title={s.title} accessibilityRole="link" last={i === SOURCES.length - 1} onPress={() => void Linking.openURL(s.url)} />)}
-      </Card>
+      <SourceList items={SOURCES} />
       <T v="small" color={C.muted}>Abrirlas necesita internet. Las rutinas son una adaptación de esas pautas, no un programa de sus autores.</T>
     </Screen>
   );

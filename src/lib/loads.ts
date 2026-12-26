@@ -7,14 +7,14 @@ import { routineExercises, type Focus } from './programs.ts';
 export type LoadProfile = Pick<Profile, 'startKg' | 'heightCm' | 'level' | 'place' | 'dumbbells' | 'barKg' | 'machineStep' | 'startLoads'>;
 
 const BAR = ['sentadilla-barra', 'peso-muerto', 'hip-thrust', 'press-banca'];
-const MACHINE = ['prensa', 'curl-femoral', 'extension-cuadriceps', 'triceps-polea', 'jalon-pecho', 'remo-polea'];
+const MACHINE = ['prensa', 'curl-femoral', 'extension-cuadriceps', 'triceps-polea', 'jalon-pecho', 'remo-polea', 'curl-femoral-sentado'];
 
 // Parte del peso corporal con la que empieza un principiante. Son valores prudentes elegidos para
 // la app, no salen de un estudio: sirven para la primera serie, y desde ahí mandan los registros.
 const FIRST: Record<string, number> = {
-  prensa: 0.5, 'jalon-pecho': 0.3, 'remo-polea': 0.3, 'extension-cuadriceps': 0.2, 'curl-femoral': 0.15, 'triceps-polea': 0.13,
+  prensa: 0.5, 'jalon-pecho': 0.3, 'remo-polea': 0.3, 'extension-cuadriceps': 0.2, 'curl-femoral': 0.15, 'curl-femoral-sentado': 0.15, 'triceps-polea': 0.13,
   'sentadilla-goblet': 0.13, 'remo-mancuerna': 0.13, 'peso-muerto-rumano': 0.13, pullover: 0.1, 'press-suelo': 0.08, 'press-inclinado': 0.08, 'extension-triceps': 0.08,
-  'press-hombros': 0.07, 'curl-biceps': 0.07, 'curl-martillo': 0.07, 'zancada-atras': 0.05, 'sentadilla-bulgara': 0.05, aperturas: 0.05, 'elevaciones-laterales': 0.04, pajaros: 0.04,
+  'press-hombros': 0.07, 'curl-biceps': 0.07, 'curl-martillo': 0.07, 'zancada-atras': 0.05, 'sentadilla-bulgara': 0.05, aperturas: 0.05, 'curl-inclinado': 0.05, 'elevaciones-laterales': 0.04, pajaros: 0.04,
 };
 
 const isMachine = (e: Exercise) => MACHINE.includes(e.id);
@@ -74,7 +74,7 @@ export function advise(e: Exercise, last: { kg: number | null; reps: number }[],
 }
 
 /** Ejercicios con peso de las Rutinas A y B, sin repetir. */
-export function weightedExercises(p: Pick<Profile, 'place' | 'level'> & { focus: Focus }): Exercise[] {
+export function weightedExercises(p: Pick<Profile, 'place' | 'level'> & { focus: Focus; priorities?: Profile['priorities'] }): Exercise[] {
   const list = [...routineExercises('A', p), ...routineExercises('B', p)].filter((e) => e.usesWeight);
   return list.filter((e, i) => list.findIndex((x) => x.id === e.id) === i);
 }

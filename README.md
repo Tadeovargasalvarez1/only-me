@@ -1,6 +1,6 @@
 # onlyme
 
-App personal de entrenamiento para iPhone y Android: planes por objetivo (perder grasa, ganar músculo, tonificar, fuerza, salud), en casa o en el gimnasio, pesos sugeridos y progresión en cada ejercicio, metas de agua y proteína según tus datos, sesiones por músculo, caminatas, ideas de comida baratas, proteína, agua, peso y recordatorios. Todo se guarda en el teléfono, sin cuenta ni servidor.
+App personal de entrenamiento para iPhone y Android: planes por objetivo (perder grasa, ganar músculo, tonificar, fuerza, salud), en casa o en el gimnasio, pesos sugeridos y progresión en cada ejercicio, metas de agua y proteína según tus datos, músculos prioritarios, guía para crecer más rápido, escaleras guiadas, caminatas, menús baratos según el objetivo, proteína, creatina, agua, peso y recordatorios. Todo se guarda en el teléfono, sin cuenta ni servidor.
 
 Hecha con Expo SDK 58, React Native, TypeScript y SQLite.
 
@@ -174,6 +174,9 @@ npm install && npx expo run:ios --device --configuration Release
 | `src/lib/programs.ts` | Objetivos, rutinas por lugar y fuentes |
 | `src/lib/goals.ts` | Agua y proteína al día según edad, estatura, peso y objetivo |
 | `src/lib/loads.ts` | Peso inicial de cada ejercicio y cuándo subir, repetir o bajar |
+| `src/lib/coach.ts` | Guía para crecer, creatina y proteína en polvo, ritmo de peso, formas de hacer series y sus fuentes |
+| `src/lib/ladder.ts` | Escaleras de repeticiones |
+| `src/lib/ideas.ts` | Recetas y menús del día por objetivo |
 | `src/lib/exercises.ts` | Los ejercicios: técnica y errores frecuentes |
 
 ```powershell

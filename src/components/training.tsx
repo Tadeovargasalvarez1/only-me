@@ -1,3 +1,4 @@
+import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router } from 'expo-router';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { TextInput, View } from 'react-native';
@@ -23,6 +24,15 @@ export function useNow(ms = 1000) {
     return () => clearInterval(id);
   }, [ms]);
   return now;
+}
+
+/** La pantalla no se bloquea mientras se entrena. */
+export function KeepAwake() {
+  useEffect(() => {
+    activateKeepAwakeAsync('sesion').catch(() => {});
+    return () => void deactivateKeepAwake('sesion').catch(() => {});
+  }, []);
+  return null;
 }
 
 export type Rest = { endsAt: number; total: number };

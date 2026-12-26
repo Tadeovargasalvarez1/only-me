@@ -1,7 +1,7 @@
 import * as Haptics from 'expo-haptics';
 import { useFocusEffect, useNavigation } from 'expo-router';
 import { Children, isValidElement, useCallback, useEffect, useState, type ReactNode } from 'react';
-import { Alert, Platform, ScrollView, StyleSheet, Text, TextInput, View, Pressable, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
+import { Alert, Linking, Platform, ScrollView, StyleSheet, Text, TextInput, View, Pressable, type PressableProps, type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle } from 'react-native';
 import Animated, { Easing, useAnimatedStyle, useReducedMotion, useSharedValue, withSpring, withTiming, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getProfile } from '@/lib/db';
@@ -188,6 +188,13 @@ export function ListRow({ icon, iconColor = C.accent, iconBg = C.sageSoft, title
   );
   return rest.onPress ? <Press {...rest}>{content}</Press> : content;
 }
+
+/** Enlaces a los estudios. Se abren en el navegador. */
+export const SourceList = ({ items }: { items: { title: string; url: string }[] }) => (
+  <Card style={{ paddingVertical: 4 }}>
+    {items.map((s, i) => <ListRow key={s.url} title={s.title} accessibilityRole="link" last={i === items.length - 1} onPress={() => void Linking.openURL(s.url)} />)}
+  </Card>
+);
 
 export const Empty = ({ icon, title, text, children }: { icon: IconName; title: string; text: string; children?: ReactNode }) => (
   <Card style={{ alignItems: 'center', paddingVertical: 28, gap: 8 }}>

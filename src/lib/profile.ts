@@ -1,5 +1,6 @@
 import type { DayKey } from './dates.ts';
 import { healthyRange } from './goals.ts';
+import type { MuscleId } from './exercises.ts';
 import type { Focus, Place } from './programs.ts';
 
 export type Level = 'principiante' | 'intermedio' | 'avanzado';
@@ -25,6 +26,8 @@ export type Profile = {
   level: Level;
   focus: Focus;
   place: Place;
+  /** Músculos que quiere ver crecer más, hasta dos: suman ejercicios a las Rutinas A y B. */
+  priorities: MuscleId[];
   /** Las de casa. En el gimnasio no se usan. */
   dumbbells: number[];
   /** Gimnasio: lo que pesa la barra sola y de cuánto en cuánto suben las máquinas. */
@@ -40,6 +43,8 @@ export type Profile = {
   /** Texto libre informado por el usuario. La app nunca lo interpreta. */
   medication: string;
   programStart: string;
+  /** Lo que ya toma. `scoopG`: proteína por medida; `scoops`: medidas al día. */
+  supplements: { powder: boolean; scoopG: number; scoops: number; creatine: boolean; creatineG: number };
   prefs: { haptics: boolean; keepAwake: boolean; autoRest: boolean };
   reminders: Reminders;
 };
@@ -54,6 +59,7 @@ export const defaultProfile = (today: string): Profile => ({
   level: 'principiante',
   focus: 'recomponer',
   place: 'casa',
+  priorities: [],
   dumbbells: [],
   barKg: 20,
   machineStep: 5,
@@ -64,6 +70,7 @@ export const defaultProfile = (today: string): Profile => ({
   waterMl: 2500,
   medication: '',
   programStart: today,
+  supplements: { powder: false, scoopG: 24, scoops: 1, creatine: false, creatineG: 5 },
   prefs: { haptics: true, keepAwake: true, autoRest: true },
   reminders: {
     on: false,

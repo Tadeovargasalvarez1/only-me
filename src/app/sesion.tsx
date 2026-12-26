@@ -1,6 +1,5 @@
-import { activateKeepAwakeAsync, deactivateKeepAwake } from 'expo-keep-awake';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useWindowDimensions, View } from 'react-native';
 import Animated, { Extrapolation, FadeIn, FadeOut, interpolate, LinearTransition, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -10,7 +9,7 @@ import { Icon } from '@/components/Icon';
 import { Rings, Roll } from '@/components/motion';
 import { StopSigns } from '@/components/safety';
 import { C, EASE_OUT, S } from '@/components/theme';
-import { RestTimer, restFor, SetLogger, Technique, useNow, type Rest } from '@/components/training';
+import { KeepAwake, RestTimer, restFor, SetLogger, Technique, useNow, type Rest } from '@/components/training';
 import { attempt, Bar, Button, Card, confirm, haptic, IconButton, ListRow, Press, Row, Screen, Stepper, T } from '@/components/ui';
 import { clock } from '@/lib/dates';
 import { activeSession, adaptSession, cancelSession, finishSession, setsOf, skipToday, startSession, useDb, useProfile, useToday, type Session } from '@/lib/db';
@@ -27,14 +26,6 @@ function closeSession(s: Session, minutes?: number) {
   haptic.success();
   void syncReminders();
   router.replace(`/historial/${s.id}?nuevo=1`);
-}
-
-function KeepAwake() {
-  useEffect(() => {
-    activateKeepAwakeAsync('sesion').catch(() => {});
-    return () => void deactivateKeepAwake('sesion').catch(() => {});
-  }, []);
-  return null;
 }
 
 export default function SessionScreen() {

@@ -6,8 +6,10 @@ import { durationLabel, nextWeight, planFor, routineMinutes, sessionMinutes, set
 import { defaultProfile, formFromProfile, parseDecimal, parseDumbbells, validateProfile } from './profile.ts';
 import { ageOf, bornFrom, goalsFor } from './goals.ts';
 import { advise, changeLoad, mergeLoads, startLoad, weightedExercises } from './loads.ts';
-import { IDEAS, ideaFoods, ideaProtein, ideasFor } from './ideas.ts';
-import { MEAL_SLOTS } from './foods.ts';
+import { AIMS, aimOf, IDEAS, ideaFoods, ideaKcal, ideaProtein, ideasFor, menuFor, menuNote } from './ideas.ts';
+import { FOODS, MEAL_SLOTS } from './foods.ts';
+import { creatineAdvice, creatineFor, directionOf, foodFor, growthSteps, MUSCLE_WHY, paceAdvice, paceFor, powderAdvice, weeklyChange } from './coach.ts';
+import { ladderExercises, ladderFor, LADDERS } from './ladder.ts';
 import { exercisesFor, FOCUS, FOCUS_IDS, isStrength, MUSCLE_IDS, PLACES, planKey, programOf, routineExercises, routineWith } from './programs.ts';
 import { kgLeft, milestones, progressFraction, weightSummary } from './progress.ts';
 import { recurring, upcomingAll, upcomingTraining } from './reminders.ts';
@@ -269,4 +271,94 @@ test('pesos escritos a mano: vacío vuelve al sugerido y un error no se guarda',
   assert.deepEqual(mergeLoads({ prensa: 40, 'press-banca': 30 }, { prensa: '', 'remo-polea': '32,5' }), { 'press-banca': 30, 'remo-polea': 32.5 });
   assert.equal(mergeLoads({}, { prensa: 'x' }), null);
   assert.equal(mergeLoads({}, { prensa: '900' }), null);
+});
+
+test('músculos prioritarios: un ejercicio más por músculo, sin repetir y sin tocar el plan de salud', () => {
+  const allowed = { casa: ['cuerpo', 'mancuernas'], libre: ['cuerpo'], gym: ['cuerpo', 'mancuernas', 'gym'] };
+  for (const { id: place } of PLACES) for (const focus of FOCUS_IDS) for (const level of ['principiante', 'intermedio', 'avanzado'] as const) for (const r of ['A', 'B'] as const) {
+    const base = routineExercises(r, { place, focus, level });
+    for (const a of MUSCLE_IDS) for (const b of MUSCLE_IDS) {
+      const priorities = a === b ? [a] : [a, b];
+      const p = { place, focus, level, priorities };
+      const list = routineExercises(r, p);
+      const name = `${place} ${focus} ${level} ${r} ${priorities}`;
+      assert.deepEqual(list.slice(0, base.length), base, name);
+      const extra = list.length - base.length;
+      // Sin equipo, un mismo ejercicio puede servir a los dos músculos.
+      assert.ok(focus === 'salud' ? extra === 0 : extra >= (place === 'libre' ? 1 : priorities.length) && extra <= priorities.length, `${name}: ${extra}`);
+      assert.equal(new Set(list.map((e) => e.id)).size, list.length, name);
+      assert.ok(list.every((e) => allowed[place].includes(e.gear)), name);
+      assert.ok(level !== 'principiante' || list.slice(base.length).every((e) => e.id !== 'dominadas'), name);
+      assert.ok(routineMinutes(r, p) <= 110, `${name}: ${routineMinutes(r, p)} min`);
+      assert.deepEqual(routineExercises(r, programOf(planKey(p), level)), list, 'la sesión recuerda sus músculos');
+    }
+  }
+  assert.equal(planKey({ place: 'casa', focus: 'musculo', level: 'principiante', priorities: [] }), 'casa:musculo');
+  assert.deepEqual(programOf('casa:musculo:pecho,toString', 'principiante').priorities, ['pecho']);
+  assert.ok(MUSCLE_IDS.every((m) => MUSCLE_WHY[m]));
+});
+
+test('escaleras: la mitad del máximo como tope, y suman lo que dicen', () => {
+  assert.deepEqual(ladderFor(10, 'sube'), { rungs: [1, 2, 3, 4, 5], rounds: 3, total: 45 });
+  assert.deepEqual(ladderFor(6, 'piramide'), { rungs: [1, 2, 3, 2, 1], rounds: 2, total: 18 });
+  assert.deepEqual(ladderFor(6, 'baja').rungs, [3, 2, 1]);
+  assert.deepEqual(ladderFor(1, 'piramide').rungs, [1]);
+  assert.equal(Math.max(...ladderFor(50, 'sube').rungs), 10);
+  for (const { id: place } of PLACES) assert.ok(ladderExercises(place).every((id) => { const e = exerciseById(id); return e && e.unit === 'reps' && !e.perSide && !e.usesWeight; }));
+  assert.ok(!ladderExercises('casa').includes('dominadas') && LADDERS.length === 3);
+});
+
+test('creatina: de 3 a 5 g según el peso, y avisa si es poca o demasiada', () => {
+  assert.deepEqual([25, 40, 50, 60, 150].map(creatineFor), [3, 4, 5, 5, 5]);
+  assert.equal(creatineFor(38), 4);
+  assert.ok(creatineAdvice(70, 5).ok && creatineAdvice(70, 3).ok);
+  assert.ok([1, 2, 8, 20].every((g) => !creatineAdvice(70, g).ok));
+});
+
+test('proteína en polvo: solo la sugiere si falta de verdad', () => {
+  assert.ok(powderAdvice(null, 100, 24).startsWith('Registra'));
+  assert.ok(powderAdvice(98, 100, 24).startsWith('No te hace falta'));
+  assert.ok(powderAdvice(52, 100, 24).includes('2 medidas'));
+  assert.equal(foodFor(37), 'un filete de pollo');
+  assert.equal(foodFor(21), 'una lata de sardina');
+  assert.equal(foodFor(6), 'un vaso de leche');
+  assert.equal(foodFor(60), 'un filete de pollo y una lata de sardina');
+});
+
+test('ritmo de peso: necesita dos semanas de datos y avisa si es rápido o lento', () => {
+  assert.equal(directionOf({ goalKg: 70 }, 80), 'baja');
+  assert.equal(directionOf({ goalKg: 80 }, 80), null);
+  assert.deepEqual(paceFor('baja', 80), [0.4, 0.8]);
+  assert.deepEqual(paceFor('sube', 80), [0.2, 0.4]);
+  const w = (...v: [string, number][]) => v.map(([date, value]) => ({ date, value }));
+  assert.equal(weeklyChange(w(['2026-12-20', 80], ['2026-12-26', 79]), '2026-12-26'), null);
+  assert.equal(weeklyChange(w(['2026-10-01', 90], ['2026-12-12', 80], ['2026-12-26', 79]), '2026-12-26'), -0.5);
+  assert.ok(paceAdvice('baja', 80, -0.5).includes('vas muy bien'));
+  assert.ok(paceAdvice('baja', 80, -1.5).includes('es rápido'));
+  assert.ok(paceAdvice('baja', 80, 0.5).includes('Ahora subes'));
+  assert.ok(paceAdvice('sube', 80, 0).includes('Ahora te mantienes. Suma'));
+  assert.ok(growthSteps({ proteinMin: 110, proteinMax: 140, level: 'principiante', kg: 70 }).every((x) => x.title && x.what && x.why));
+});
+
+test('comidas por objetivo: hay opciones, son distintas y el menú no es una dieta extrema', () => {
+  assert.equal(aimOf({ ...P, focus: 'grasa' }), 'bajar');
+  assert.equal(aimOf({ focus: 'musculo', startKg: 60, goalKg: 66 }), 'crecer');
+  assert.equal(aimOf({ focus: 'musculo', startKg: 80, goalKg: 72 }), 'equilibrio');
+  assert.ok(FOODS.every((f) => f.kcalPer100 >= 4 * f.proteinPer100 * 0.9), 'las calorías no pueden ser menos que las de su proteína');
+  for (const { id: aim } of AIMS) {
+    for (const s of MEAL_SLOTS) assert.ok(ideasFor(s, aim).length >= 4 && ideasFor(s, aim)[0].cost === 1, `${aim} ${s}: ${ideasFor(s, aim).length}`);
+    for (let turn = 0; turn < 60; turn++) {
+      const menu = menuFor(aim, turn);
+      const name = `${aim} ${turn}: ${menu.map((m) => m.idea?.id)}`;
+      assert.ok(menu.every((m) => m.idea), name);
+      assert.equal(new Set(menu.map((m) => m.idea.id)).size, 4, name);
+      const next = menuFor(aim, turn + 1);
+      assert.ok(menu.filter((m, i) => m.idea === next[i].idea).length <= 2, `${name}: el siguiente se parece demasiado`);
+      const kcal = menu.reduce((n, m) => n + ideaKcal(m.idea), 0);
+      const protein = menu.reduce((n, m) => n + ideaProtein(m.idea), 0);
+      assert.ok(kcal >= (aim === 'crecer' ? 2000 : 1500) && kcal <= (aim === 'bajar' ? 1800 : 2600) && protein >= 80, `${name}: ${kcal} kcal, ${protein} g`);
+    }
+  }
+  assert.ok(menuNote(120, 100).startsWith('Con este menú'));
+  assert.ok(menuNote(90, 115).includes('una lata de sardina'));
 });

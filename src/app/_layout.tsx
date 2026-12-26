@@ -66,6 +66,10 @@ export default function RootLayout() {
           <Stack.Screen name="registrar/medida" options={{ ...sheet, sheetAllowedDetents: [0.62, 0.95] }} />
           <Stack.Screen name="registrar/comida" options={{ ...sheet, sheetAllowedDetents: [0.95] }} />
           <Stack.Screen name="ideas" options={{ title: 'Ideas de comida' }} />
+          <Stack.Screen name="crecer" options={{ title: 'Crece más rápido' }} />
+          <Stack.Screen name="metodos" options={{ title: 'Formas de hacer series' }} />
+          <Stack.Screen name="escalera" options={{ title: 'Escalera' }} />
+          <Stack.Screen name="suplementos" options={{ title: 'Proteína y creatina' }} />
           <Stack.Screen name="editar-perfil" options={{ title: 'Mis datos' }} />
           <Stack.Screen name="recordatorios" options={{ title: 'Recordatorios' }} />
           <Stack.Screen name="seguridad" options={{ title: 'Entrena con seguridad' }} />

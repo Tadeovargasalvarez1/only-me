@@ -1,13 +1,14 @@
 import { View } from 'react-native';
 import Animated, { FadeIn } from 'react-native-reanimated';
 import { routineMinutes } from '@/lib/plan';
+import type { MuscleId } from '@/lib/exercises';
 import type { Level } from '@/lib/profile';
-import { FOCUS, FOCUS_IDS, PLACES, type Focus, type Place } from '@/lib/programs';
+import { FOCUS, FOCUS_IDS, MAX_PRIORITIES, MUSCLE_IDS, MUSCLES, PLACES, takesPriorities, type Focus, type Place } from '@/lib/programs';
 import { Check, Segmented } from './motion';
 import { C } from './theme';
-import { Card, haptic, Press, Row, T } from './ui';
+import { Card, Chip, haptic, Press, Row, T } from './ui';
 
-export type Plan = { focus: Focus; place: Place };
+export type Plan = { focus: Focus; place: Place; priorities: MuscleId[] };
 
 /** "3 días de fuerza, de unos 40 min, y 3 caminatas de 20-40 min." */
 function weekLabel(plan: Plan, level: Level) {
@@ -20,6 +21,9 @@ function weekLabel(plan: Plan, level: Level) {
 }
 
 const Detail = ({ title, children }: { title: string; children: string }) => <View style={{ gap: 2 }}><T v="small" color={C.accent} style={{ fontWeight: '600' }}>{title}</T><T v="small">{children}</T></View>;
+
+/** Al elegir uno de más, sale el más antiguo. */
+const toggle = (list: MuscleId[], m: MuscleId) => (list.includes(m) ? list.filter((x) => x !== m) : [...list, m].slice(-MAX_PRIORITIES));
 
 /** Elige objetivo y lugar. El objetivo elegido se abre y explica cómo se entrena. */
 export function PlanPicker({ value, level, onChange }: { value: Plan; level: Level; onChange: (p: Plan) => void }) {
@@ -49,6 +53,15 @@ export function PlanPicker({ value, level, onChange }: { value: Plan; level: Lev
           );
         })}
       </View>
+      {takesPriorities(value.focus) && (
+        <>
+          <T v="heading" style={{ marginTop: 10 }}>¿Qué quieres ver crecer más?</T>
+          <T v="small" color={C.muted}>Opcional, hasta dos. Sumamos un ejercicio de cada uno a tus Rutinas A y B.</T>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+            {MUSCLE_IDS.map((m) => <Chip key={m} label={MUSCLES[m].name} selected={value.priorities.includes(m)} onPress={() => { haptic.tick(); onChange({ ...value, priorities: toggle(value.priorities, m) }); }} />)}
+          </View>
+        </>
+      )}
     </View>
   );
 }

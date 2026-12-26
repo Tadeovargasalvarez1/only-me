@@ -3,7 +3,7 @@ import type { Level } from './profile.ts';
 
 export type Focus = 'recomponer' | 'grasa' | 'musculo' | 'tonificar' | 'fuerza' | 'salud';
 export type Place = 'casa' | 'libre' | 'gym';
-export type Program = { focus: Focus; place: Place; level: Level };
+export type Program = { focus: Focus; place: Place; level: Level; priorities?: MuscleId[] };
 
 /** 'F' = fuerza, [min, max] = minutos de caminata, null = descanso. Empieza en domingo, como Date.getDay(). */
 type Day = 'F' | [number, number] | null;
@@ -38,7 +38,7 @@ export const FOCUS: Record<Focus, FocusInfo> = {
   musculo: {
     name: 'Ganar músculo',
     who: 'Si quieres aumentar masa muscular y puedes entrenar 4 días.',
-    how: ['Cada rutina se hace dos veces por semana, para sumar más series por músculo.', 'Termina cada serie con 2 o 3 repeticiones de reserva. No hace falta llegar al fallo.', 'Baja el peso despacio, en dos o tres segundos.'],
+    how: ['Cada rutina se hace dos veces por semana, para sumar más series por músculo.', 'Termina cada serie cuando solo podrías hacer 1 a 3 repeticiones más. No hace falta llegar al fallo.', 'Baja el peso despacio, en dos o tres segundos.'],
     why: 'El músculo crece más con unas 10 series semanales por grupo muscular. Sirven cargas ligeras o pesadas, si la serie te exige esfuerzo.',
     food: 'Los estudios apuntan a unos 1,6 g de proteína por kilo al día. Tomar más no dio más músculo.',
     week: [null, 'F', 'F', [20, 30], 'F', 'F', [20, 30]],
@@ -88,15 +88,15 @@ const ROUTINES: Record<Place, Record<Focus, Record<RoutineId, string[]>>> = {
   libre: {
     recomponer: { A: ['sentadilla-libre', 'flexion-inclinada', 'puente-gluteo', 'superman', 'plancha'], B: ['zancada-libre', 'flexion', 'bird-dog', 'elevacion-talones', 'plancha-lateral'] },
     grasa: { A: ['sentadilla-libre', 'flexion-inclinada', 'superman', 'escaladores', 'plancha'], B: ['zancada-libre', 'flexion-inclinada', 'puente-gluteo', 'marcha-rodillas', 'bicho-muerto'] },
-    musculo: { A: ['sentadilla-libre', 'flexion', 'puente-gluteo', 'superman', 'plancha'], B: ['zancada-libre', 'flexion-inclinada', 'superman', 'elevacion-talones', 'plancha-lateral'] },
+    musculo: { A: ['sentadilla-libre', 'flexion', 'remo-mesa', 'puente-gluteo', 'plancha'], B: ['zancada-libre', 'flexion-inclinada', 'remo-mesa', 'elevacion-talones', 'plancha-lateral'] },
     tonificar: { A: ['sentadilla-libre', 'flexion-inclinada', 'puente-gluteo', 'bird-dog', 'plancha'], B: ['zancada-libre', 'superman', 'elevacion-talones', 'bicho-muerto', 'plancha-lateral'] },
-    fuerza: { A: ['zancada-libre', 'flexion', 'superman', 'plancha'], B: ['sentadilla-libre', 'flexion', 'puente-gluteo', 'plancha-lateral'] },
+    fuerza: { A: ['zancada-libre', 'flexion', 'remo-mesa', 'plancha'], B: ['sentadilla-libre', 'flexion', 'puente-gluteo', 'plancha-lateral'] },
     salud: { A: ['sentarse-pararse', 'flexion-pared', 'elevacion-talones', 'bird-dog', 'equilibrio-tandem'], B: ['sentarse-pararse', 'flexion-pared', 'puente-gluteo', 'bicho-muerto', 'equilibrio-tandem'] },
   },
   gym: {
     recomponer: { A: ['prensa', 'press-banca', 'remo-polea', 'press-hombros', 'plancha'], B: ['peso-muerto-rumano', 'jalon-pecho', 'curl-femoral', 'elevaciones-laterales', 'triceps-polea'] },
     grasa: { A: ['prensa', 'press-banca', 'jalon-pecho', 'escaladores', 'plancha'], B: ['peso-muerto-rumano', 'press-hombros', 'remo-polea', 'zancada-atras', 'marcha-rodillas'] },
-    musculo: { A: ['sentadilla-barra', 'press-banca', 'remo-polea', 'press-hombros', 'curl-femoral', 'triceps-polea'], B: ['peso-muerto-rumano', 'prensa', 'jalon-pecho', 'flexion', 'elevaciones-laterales', 'curl-biceps'] },
+    musculo: { A: ['sentadilla-barra', 'press-banca', 'remo-polea', 'press-hombros', 'curl-femoral-sentado', 'extension-triceps'], B: ['peso-muerto-rumano', 'prensa', 'jalon-pecho', 'flexion', 'elevaciones-laterales', 'curl-biceps'] },
     tonificar: { A: ['prensa', 'jalon-pecho', 'hip-thrust', 'press-hombros', 'plancha'], B: ['peso-muerto-rumano', 'remo-polea', 'zancada-atras', 'flexion-inclinada', 'bicho-muerto'] },
     fuerza: { A: ['sentadilla-barra', 'press-banca', 'remo-polea', 'plancha'], B: ['peso-muerto', 'press-hombros', 'jalon-pecho', 'hip-thrust'] },
     salud: { A: ['prensa', 'flexion-pared', 'jalon-pecho', 'elevacion-talones', 'equilibrio-tandem'], B: ['sentarse-pararse', 'remo-polea', 'puente-gluteo', 'bird-dog', 'equilibrio-tandem'] },
@@ -118,16 +118,16 @@ function dose(e: Exercise, { focus, level }: Program): Exercise {
   }
 }
 
-const ABS = ['crunch', 'plancha', 'plancha-lateral', 'bicho-muerto'];
+const ABS = ['elevacion-piernas', 'crunch', 'plancha', 'plancha-lateral'];
 /** Ejercicios de una sesión dedicada a un músculo. El primero es el más exigente. */
 export const MUSCLES: Record<MuscleId, { name: string; note?: Partial<Record<Place, string>> } & Record<Place, string[]>> = {
-  pecho: { name: 'Pecho', casa: ['press-suelo', 'flexion', 'aperturas', 'flexion-inclinada'], libre: ['flexion', 'flexion-cerrada', 'flexion-inclinada'], gym: ['press-banca', 'press-inclinado', 'aperturas', 'flexion'] },
-  espalda: { name: 'Espalda', casa: ['remo-mancuerna', 'pullover', 'pajaros', 'remo-boca-abajo'], libre: ['remo-boca-abajo', 'superman', 'bird-dog'], gym: ['dominadas', 'remo-polea', 'jalon-pecho', 'pullover'], note: { libre: 'Sin peso ni barra, la espalda se trabaja a medias. Un par de mancuernas cambia mucho.' } },
+  pecho: { name: 'Pecho', casa: ['press-suelo', 'flexion', 'aperturas', 'flexion-inclinada'], libre: ['flexion', 'flexion-declinada', 'flexion-inclinada', 'flexion-cerrada'], gym: ['press-banca', 'press-inclinado', 'aperturas', 'flexion'] },
+  espalda: { name: 'Espalda', casa: ['remo-mancuerna', 'pullover', 'pajaros', 'remo-boca-abajo'], libre: ['remo-mesa', 'remo-boca-abajo', 'superman'], gym: ['dominadas', 'remo-polea', 'jalon-pecho', 'pullover'], note: { libre: 'Sin equipo, el remo bajo la mesa es tu mejor ejercicio de espalda. Hazlo solo con una mesa pesada y estable.' } },
   hombros: { name: 'Hombros', casa: ['press-hombros', 'elevaciones-laterales', 'pajaros'], libre: ['flexion-pica', 'remo-boca-abajo', 'plancha-lateral'], gym: ['press-hombros', 'elevaciones-laterales', 'pajaros'] },
-  brazos: { name: 'Brazos', casa: ['curl-biceps', 'extension-triceps', 'curl-martillo', 'flexion-cerrada'], libre: ['flexion-cerrada', 'flexion', 'plancha'], gym: ['curl-biceps', 'triceps-polea', 'curl-martillo', 'extension-triceps'], note: { libre: 'Sin equipo se trabaja el tríceps, pero casi nada el bíceps.' } },
-  piernas: { name: 'Piernas', casa: ['sentadilla-goblet', 'peso-muerto-rumano', 'sentadilla-bulgara', 'elevacion-talones'], libre: ['zancada-libre', 'sentadilla-libre', 'puente-gluteo', 'elevacion-talones'], gym: ['sentadilla-barra', 'prensa', 'curl-femoral', 'extension-cuadriceps'] },
-  gluteos: { name: 'Glúteos', casa: ['peso-muerto-rumano', 'sentadilla-bulgara', 'puente-gluteo'], libre: ['zancada-libre', 'puente-gluteo', 'bird-dog'], gym: ['hip-thrust', 'peso-muerto-rumano', 'sentadilla-bulgara'] },
-  abdomen: { name: 'Abdomen', casa: ABS, libre: ABS, gym: ABS },
+  brazos: { name: 'Brazos', casa: ['curl-biceps', 'extension-triceps', 'curl-martillo', 'flexion-cerrada'], libre: ['flexion-cerrada', 'remo-mesa', 'flexion'], gym: ['curl-inclinado', 'extension-triceps', 'curl-martillo', 'triceps-polea'], note: { libre: 'Sin equipo, el bíceps se trabaja con el remo bajo la mesa: pon las palmas hacia ti.' } },
+  piernas: { name: 'Piernas', casa: ['sentadilla-goblet', 'peso-muerto-rumano', 'sentadilla-bulgara', 'elevacion-talones'], libre: ['zancada-libre', 'subida-escalon', 'sentadilla-libre', 'elevacion-talones'], gym: ['sentadilla-barra', 'prensa', 'curl-femoral-sentado', 'extension-cuadriceps'] },
+  gluteos: { name: 'Glúteos', casa: ['peso-muerto-rumano', 'sentadilla-bulgara', 'puente-una-pierna', 'puente-gluteo'], libre: ['zancada-libre', 'puente-una-pierna', 'puente-gluteo', 'bird-dog'], gym: ['hip-thrust', 'peso-muerto-rumano', 'sentadilla-bulgara'] },
+  abdomen: { name: 'Abdomen', casa: ABS, libre: ABS, gym: ['elevacion-piernas', 'crunch', 'plancha', 'bicho-muerto'] },
 };
 export const MUSCLE_IDS = Object.keys(MUSCLES) as MuscleId[];
 export const isMuscle = (id: string): id is MuscleId => Object.hasOwn(MUSCLES, id);
@@ -143,24 +143,43 @@ function muscleDose(e: Exercise, first: boolean, level: Level): Exercise {
   return e.main ? { ...e, sets, repsMin: 6, repsMax: 10, restSec: 120 } : { ...e, sets, repsMin: 10, repsMax: 15, restSec: 75 };
 }
 
+export const MAX_PRIORITIES = 2;
+/** El plan de salud es suave a propósito: no se le suma nada. */
+export const takesPriorities = (f: Focus) => f !== 'salud';
+const HARD = ['dominadas', 'flexion-declinada'];
+
+/** Un ejercicio más por cada músculo prioritario. A y B usan ejercicios distintos si los hay. */
+function extrasFor(r: RoutineId, { place, focus, level, priorities = [] }: Program): Exercise[] {
+  if (!takesPriorities(focus)) return [];
+  const plan = ROUTINES[place][focus];
+  const out: string[] = [];
+  for (const m of priorities) {
+    const options = MUSCLES[m][place].filter((id) => !plan[r].includes(id) && !out.includes(id) && (level !== 'principiante' || !HARD.includes(id)));
+    const fresh = options.filter((id) => !plan.A.includes(id) && !plan.B.includes(id));
+    const id = (r === 'B' ? fresh[1] : undefined) ?? fresh[0] ?? options[0];
+    if (id) out.push(id);
+  }
+  return out.map((id) => muscleDose(exerciseById(id)!, false, level));
+}
+
 export const routineExercises = (r: StrengthId, p: Program): Exercise[] =>
-  isMuscle(r) ? MUSCLES[r][p.place].map((id, i) => muscleDose(exerciseById(id)!, i === 0, p.level)) : ROUTINES[p.place][p.focus][r].map((id) => dose(exerciseById(id)!, p));
+  isMuscle(r) ? MUSCLES[r][p.place].map((id, i) => muscleDose(exerciseById(id)!, i === 0, p.level)) : [...ROUTINES[p.place][p.focus][r].map((id) => dose(exerciseById(id)!, p)), ...extrasFor(r, p)];
 
 export const MUSCLE_TIPS = [
-  'Elige uno o dos músculos para darles prioridad unas semanas. El resto, mantenlo con tus Rutinas A y B.',
+  'Lo más fácil: elige uno o dos músculos en Tu objetivo y la app los suma a tus Rutinas A y B.',
   'Apunta a unas 10 series por semana de ese músculo, contando todo. Si ya entrenas hace tiempo, súbelas poco a poco: con más se puede crecer algo más, pero más no siempre es mejor.',
   'Repártelas en dos días y deja al menos uno en medio. En una sola sesión, a partir de unas 11 series cada una aporta menos.',
-  'Termina las series cuando todavía podrías hacer 1 o 2 repeticiones más. No hace falta llegar al fallo.',
+  'Termina las series cuando todavía podrías hacer 1 a 3 repeticiones más. No hace falta llegar al fallo.',
 ];
 
 /** En qué rutina del plan está un ejercicio, si está. */
-export const routineWith = (id: string, p: Program) => (['A', 'B'] as const).find((r) => ROUTINES[p.place][p.focus][r].includes(id));
+export const routineWith = (id: string, p: Program) => (['A', 'B'] as const).find((r) => routineExercises(r, p).some((e) => e.id === id));
 
 /** Cada sesión recuerda su plan: cambiar de objetivo no altera una sesión abierta ni el historial. */
-export const planKey = (p: Program) => `${p.place}:${p.focus}`;
+export const planKey = (p: Program) => [p.place, p.focus, ...(p.priorities?.length ? [p.priorities.join(',')] : [])].join(':');
 export function programOf(key: string | null, level: Level): Program {
-  const [place, focus] = (key ?? 'casa:recomponer').split(':');
-  return { place: place as Place, focus: focus as Focus, level };
+  const [place, focus, priorities] = (key ?? 'casa:recomponer').split(':');
+  return { place: place as Place, focus: focus as Focus, level, ...(priorities && { priorities: priorities.split(',').filter(isMuscle) }) };
 }
 
 export const losesWeight = (f: Focus) => f === 'grasa' || f === 'recomponer';

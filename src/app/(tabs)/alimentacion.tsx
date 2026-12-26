@@ -4,11 +4,12 @@ import { View } from 'react-native';
 import { DaySwitcher } from '@/components/DaySwitcher';
 import { Icon } from '@/components/Icon';
 import { Item, Rings, Roll } from '@/components/motion';
+import { CreatineRow, supplementsLabel } from '@/components/supplements';
 import { C, S } from '@/components/theme';
 import { attempt, Bar, Button, Card, confirm, Empty, haptic, Heading, IconButton, ListRow, Press, Row, Screen, T } from '@/components/ui';
 import { addDays, DAYS, fromKey, longDate } from '@/lib/dates';
-import { addWater, deleteMeal, mealsOn, proteinOn, undoWater, useDb, useProfile, useToday, waterOn } from '@/lib/db';
-import { MEAL_SLOTS } from '@/lib/foods';
+import { addMeals, addWater, deleteMeal, mealsOn, proteinOn, undoWater, useDb, useProfile, useToday, waterOn } from '@/lib/db';
+import { MEAL_SLOTS, slotForHour } from '@/lib/foods';
 import { fmt } from '@/lib/profile';
 
 export default function Food() {
@@ -23,6 +24,8 @@ export default function Food() {
   const pick = (d: string) => setPicked(d === today ? null : d);
   const top = Math.max(p.proteinMax, ...week.map((w) => w.protein));
   const drink = (ml: number) => attempt(() => addWater(date, ml)) && haptic.light();
+
+  const shake = () => attempt(() => addMeals(date, slotForHour(new Date().getHours()), [{ name: 'Proteína en polvo · 1 medida', protein: p.supplements.scoopG }])) && haptic.success();
 
   return (
     <Screen top>
@@ -39,6 +42,8 @@ export default function Food() {
         </View>
         <T v="small" color={C.muted} style={{ textAlign: 'center' }}>{protein >= p.proteinMin ? 'Meta de proteína cumplida.' : `Te faltan ${fmt(p.proteinMin - protein, 0)} g. Meta orientativa: ${fmt(p.proteinMin)}-${fmt(p.proteinMax)} g.`}</T>
         <Button icon="plus" label="Registrar comida" style={{ alignSelf: 'stretch' }} onPress={() => router.push(`/registrar/comida?fecha=${date}`)} />
+        {p.supplements.powder && <Button tone="soft" icon="scoop" label={`Sumar una medida, ${fmt(p.supplements.scoopG)} g`} style={{ alignSelf: 'stretch' }} onPress={shake} />}
+        {p.supplements.creatine && <View style={{ alignSelf: 'stretch' }}><CreatineRow date={date} /></View>}
       </Card>
 
       <Card style={{ gap: 14 }}>
@@ -51,7 +56,8 @@ export default function Food() {
       </Card>
 
       <Card style={{ paddingVertical: 4, backgroundColor: C.sageSoft }}>
-        <ListRow icon="food" iconBg={C.card} title="¿No sabes qué comer?" detail="Ideas fáciles y baratas, con su proteína" onPress={() => router.push(`/ideas?fecha=${date}`)} last />
+        <ListRow icon="food" iconBg={C.card} title="¿No sabes qué comer?" detail="Platos fáciles y baratos, y un menú para tu objetivo" onPress={() => router.push(`/ideas?fecha=${date}`)} />
+        <ListRow icon="scoop" iconBg={C.card} title="Proteína en polvo y creatina" detail={supplementsLabel(p)} onPress={() => router.push('/suplementos')} last />
       </Card>
 
       <Heading>Comidas</Heading>

@@ -1,4 +1,4 @@
-import { openDatabaseSync, type SQLiteBindParams, type SQLiteDatabase } from 'expo-sqlite';
+import { openDatabaseSync, type SQLiteBindParams, type SQLiteBindValue, type SQLiteDatabase } from 'expo-sqlite';
 import { useMemo, useSyncExternalStore } from 'react';
 import { toKey, type DayKey } from './dates';
 import { ageOf, goalsFor } from './goals';
@@ -24,6 +24,8 @@ export type SetRow = { session_id: number; exercise_id: string; set_no: number; 
 export type Meal = { id: number; date: DayKey; slot: MealSlot; name: string; protein: number };
 export type Measure = { id: number; kind: MeasureKind; date: DayKey; value: number };
 export type MeasureKind = 'peso' | 'cintura';
+/** Una escalera terminada. `reps`: todas las repeticiones juntas. */
+export type Ladder = { id: number; date: DayKey; exercise_id: string; reps: number };
 export type Photo = { id: number; date: DayKey; file: string };
 
 // Cada entrada es una versión del esquema. Para cambiarlo, añade otra al final: no edites las existentes.
@@ -45,6 +47,8 @@ const MIGRATIONS = [
   // El medicamento venía escrito de fábrica: se vacía si nadie lo cambió.
   `UPDATE kv SET value = json_set(value, '$.medication', '') WHERE key = 'perfil' AND json_extract(value, '$.medication') GLOB 'T???????????????mg';`,
   `ALTER TABLE sessions ADD COLUMN plan TEXT;`,
+  `CREATE TABLE creatine (date TEXT PRIMARY KEY, g REAL NOT NULL);
+   CREATE TABLE ladders (id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT NOT NULL, exercise_id TEXT NOT NULL, reps INTEGER NOT NULL);`,
 ];
 
 function open(): SQLiteDatabase {
@@ -67,9 +71,12 @@ const db = () => (handle ??= open());
 // --- Reactividad: cada escritura avisa y las consultas en pantalla se repiten. ---
 let revision = 0;
 const listeners = new Set<() => void>();
+/** Lecturas ya hechas desde el último cambio. En la web cada consulta reserva varios MB, y muchas pantallas piden lo mismo a la vez. */
+const reads = new Map<string, unknown>();
 
 export function notifyChange() {
   revision++;
+  reads.clear();
   listeners.forEach((l) => l());
 }
 
@@ -84,8 +91,13 @@ export function useDb<T>(query: (revision: number) => T, deps: unknown[] = []): 
   return useMemo(() => query(rev), [rev, ...deps]);
 }
 
-const all = <T>(sql: string, params: SQLiteBindParams = []) => db().getAllSync<T>(sql, params);
-const first = <T>(sql: string, params: SQLiteBindParams = []) => db().getFirstSync<T>(sql, params);
+function once<T>(key: string, read: () => T): T {
+  if (!reads.has(key)) reads.set(key, read());
+  return reads.get(key) as T;
+}
+// El resultado es compartido: no modificarlo.
+const all = <T>(sql: string, params: SQLiteBindValue[] = []) => once(JSON.stringify([sql, params]), () => db().getAllSync<T>(sql, params));
+const first = <T>(sql: string, params: SQLiteBindValue[] = []) => once(JSON.stringify([1, sql, params]), () => db().getFirstSync<T>(sql, params));
 function write(sql: string, params: SQLiteBindParams = []) {
   const result = db().runSync(sql, params);
   notifyChange();
@@ -99,7 +111,7 @@ function storedProfile(): Profile {
   const row = first<{ value: string }>("SELECT value FROM kv WHERE key = 'perfil'");
   if (!row) return base;
   const saved = JSON.parse(row.value) as Partial<Profile>;
-  return { ...base, ...saved, prefs: { ...base.prefs, ...saved.prefs }, reminders: { ...base.reminders, ...saved.reminders } };
+  return { ...base, ...saved, prefs: { ...base.prefs, ...saved.prefs }, supplements: { ...base.supplements, ...saved.supplements }, reminders: { ...base.reminders, ...saved.reminders } };
 }
 
 /** El perfil que usa toda la app: con las metas del día según la edad, la estatura y el último peso. */
@@ -176,7 +188,19 @@ export const strengthSeries = (exerciseId: string, usesWeight: boolean) =>
     [exerciseId],
   );
 
+// --- Escaleras. Van aparte: sus escalones no son series y falsearían la progresión y el volumen semanal. ---
+export const laddersOf = (exerciseId: string) => all<Ladder>('SELECT * FROM ladders WHERE exercise_id = ? ORDER BY id DESC LIMIT 5', [exerciseId]);
+export const saveLadder = (exerciseId: string, reps: number) => write('INSERT INTO ladders (date, exercise_id, reps) VALUES (?, ?, ?)', [toKey(new Date()), exerciseId, reps]);
+/** Lo máximo que hizo en una serie de este ejercicio, o null si nunca lo registró. */
+export const bestReps = (exerciseId: string) => first<{ n: number | null }>('SELECT MAX(reps) AS n FROM sets WHERE exercise_id = ?', [exerciseId])!.n;
+
 // --- Alimentación ---
+export const creatineOn = (date: DayKey) => first<{ g: number }>('SELECT g FROM creatine WHERE date = ?', [date])?.g ?? null;
+export const setCreatine = (date: DayKey, g: number | null) =>
+  g === null ? write('DELETE FROM creatine WHERE date = ?', [date]) : write('INSERT OR REPLACE INTO creatine (date, g) VALUES (?, ?)', [date, g]);
+/** Proteína media de los días con comidas registradas en un periodo. null si no hay ninguno. */
+export const averageProtein = (from: DayKey, to: DayKey) =>
+  first<{ a: number | null }>('SELECT AVG(t) AS a FROM (SELECT SUM(protein) AS t FROM meals WHERE date BETWEEN ? AND ? GROUP BY date)', [from, to])!.a;
 export const mealsOn = (date: DayKey) => all<Meal>('SELECT * FROM meals WHERE date = ? ORDER BY id', [date]);
 export const deleteMeal = (id: number) => write('DELETE FROM meals WHERE id = ?', [id]);
 export const proteinOn = (date: DayKey) => first<{ t: number }>('SELECT COALESCE(SUM(protein), 0) AS t FROM meals WHERE date = ?', [date])!.t;

@@ -3,6 +3,7 @@ import { View } from 'react-native';
 import { Figure } from '@/components/Figure';
 import { Icon, type IconName } from '@/components/Icon';
 import { Check, Rings, Roll } from '@/components/motion';
+import { CreatineRow } from '@/components/supplements';
 import { C } from '@/components/theme';
 import { WeekStrip } from '@/components/today';
 import { attempt, Bar, Button, Card, haptic, IconButton, ListRow, Press, Row, Screen, T } from '@/components/ui';
@@ -99,6 +100,7 @@ export default function Today() {
               <Goal color={C.water} title="Agua" detail={`${fmt(d.water / 1000, 2)} de ${fmt(p.waterMl / 1000, 2)} L`} done={hydrated} onPress={() => router.navigate('/alimentacion')} action={{ icon: 'plus', label: 'Sumar un vaso de 250 mililitros', onPress: drink }} />
             </View>
           </Row>
+          <CreatineRow date={today} />
         </Card>
       </View>
 

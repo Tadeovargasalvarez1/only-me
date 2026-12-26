@@ -18,7 +18,7 @@ const inBrowserTab = Platform.OS === 'web' && !window.matchMedia('(display-mode:
 
 export default function Welcome() {
   const p = useProfile();
-  const [plan, setPlan] = useState({ focus: p.focus, place: p.place });
+  const [plan, setPlan] = useState({ focus: p.focus, place: p.place, priorities: p.priorities });
   const f = useProfileForm(p, plan);
   const [step, setStep] = useState(0);
   const [values, setValues] = useState<Partial<Profile>>({});

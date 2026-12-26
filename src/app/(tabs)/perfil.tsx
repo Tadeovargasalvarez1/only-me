@@ -4,6 +4,7 @@ import { C } from '@/components/theme';
 import { attempt, Card, Heading, ListRow, Screen, T } from '@/components/ui';
 import { latestWeight, saveProfile, useDb, useProfile, useToday } from '@/lib/db';
 import { ageOf } from '@/lib/goals';
+import { supplementsLabel } from '@/components/supplements';
 import { capitalize } from '@/lib/dates';
 import { DEVICE } from '@/lib/device';
 import { fmt, type Profile } from '@/lib/profile';
@@ -41,7 +42,8 @@ export default function ProfileScreen() {
         {p.place === 'casa' && <ListRow icon="dumbbell" title="Mancuernas" right={value(p.dumbbells.length ? `${p.dumbbells.map((d) => fmt(d, 2)).join(' · ')} kg` : 'Añadir pesos')} onPress={edit} />}
         {p.place !== 'libre' && <ListRow icon="chart" title="Tus pesos" detail="Con cuánto empiezas y cuándo subir" onPress={() => router.push('/cargas')} />}
         <ListRow icon="food" title="Proteína diaria" detail={goalSource} right={value(`${fmt(p.proteinMin)}-${fmt(p.proteinMax)} g`)} onPress={edit} />
-        <ListRow icon="water" title="Agua diaria" detail={goalSource} right={value(`${fmt(p.waterMl / 1000, 2)} L`)} onPress={edit} last />
+        <ListRow icon="water" title="Agua diaria" detail={goalSource} right={value(`${fmt(p.waterMl / 1000, 2)} L`)} onPress={edit} />
+        <ListRow icon="scoop" title="Proteína en polvo y creatina" detail={supplementsLabel(p)} onPress={() => router.push('/suplementos')} last />
       </Card>
 
       <Heading>Preferencias</Heading>
