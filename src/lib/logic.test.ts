@@ -362,3 +362,17 @@ test('comidas por objetivo: hay opciones, son distintas y el menú no es una die
   assert.ok(menuNote(120, 100).startsWith('Con este menú'));
   assert.ok(menuNote(90, 115).includes('una lata de sardina'));
 });
+
+test('la web reserva espacio al abrir cada archivo, para no congelarse al guardar en Safari', async () => {
+  // Como WebKit: al superar el cupo (al principio, el tamaño del archivo) hay que pedir permiso al hilo principal.
+  let size = 4096, quota = size, asked = 0;
+  const grow = (n: number) => { if (n > quota) { asked++; quota = n; } size = n; };
+  class Handle { async createSyncAccessHandle() { return { getSize: () => size, truncate: grow }; } }
+  Object.assign(globalThis, { FileSystemFileHandle: Handle });
+  await import('./sqliteFiles.web.js');
+  const file = await new Handle().createSyncAccessHandle();
+  assert.equal(size, 4096);
+  assert.equal(asked, 1);
+  file.truncate(500_000);
+  assert.equal(asked, 1);
+});
