@@ -59,7 +59,8 @@ if (window.crossOriginIsolated || fromIndex) {
   message('Preparando onlyme…');
   registered.then(() => navigator.serviceWorker.ready).then(() => {
     sessionStorage.setItem(RELOADED, '1');
-    location.reload();
+    // Sin reload(): el navegador guardaría esta página en memoria y «Hoy» volvería a ella, ya congelada.
+    location.replace(location.href);
   }, () => message('No se pudo descargar onlyme. Revisa tu conexión y vuelve a abrirla.'));
 }
 
