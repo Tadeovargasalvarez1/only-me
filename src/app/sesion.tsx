@@ -1,6 +1,6 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { useWindowDimensions, View } from 'react-native';
+import { Platform, useWindowDimensions, View } from 'react-native';
 import Animated, { Extrapolation, FadeIn, FadeOut, interpolate, LinearTransition, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
@@ -110,8 +110,9 @@ function ExercisePage({ session, exercise: e, sets, page, x, width, active, onRe
     const away = Math.abs(x.get() / width - page);
     return { opacity: interpolate(away, [0, 0.7], [1, 0.15], Extrapolation.CLAMP), transform: [{ scale: interpolate(away, [0, 1], [1, 0.82], Extrapolation.CLAMP) }] };
   });
+  // En la web, el paginador mete cada página en otra caja: sin flex crece con su contenido y no se puede deslizar.
   return (
-    <View style={{ width }} accessibilityElementsHidden={!active} importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}>
+    <View style={[{ width }, Platform.OS === 'web' && { flex: 1 }]} accessibilityElementsHidden={!active} importantForAccessibility={active ? 'auto' : 'no-hide-descendants'}>
       <Screen still bottom={24}>
         <Animated.View style={[{ alignItems: 'center' }, hero]}><Figure id={e.id} size={168} animated={active} label={`Demostración de ${e.name}`} /></Animated.View>
         <View style={{ gap: 3, alignItems: 'center', marginBottom: 6 }}>
