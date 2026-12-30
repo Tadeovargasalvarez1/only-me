@@ -3,6 +3,7 @@ import { useMemo, useSyncExternalStore } from 'react';
 import { toKey, type DayKey } from './dates';
 import { ageOf, goalsFor } from './goals';
 import { proteinOf, type Food, type MealSlot } from './foods';
+import { variantFor, type HiitRun } from './hiit';
 import { sessionMinutes, type SessionKind } from './plan';
 import { defaultProfile, type Profile } from './profile';
 import { planKey } from './programs';
@@ -80,7 +81,7 @@ export function notifyChange() {
   listeners.forEach((l) => l());
 }
 
-const subscribe = (l: () => void) => {
+export const subscribe = (l: () => void) => {
   listeners.add(l);
   return () => void listeners.delete(l);
 };
@@ -111,14 +112,18 @@ function storedProfile(): Profile {
   const row = first<{ value: string }>("SELECT value FROM kv WHERE key = 'perfil'");
   if (!row) return base;
   const saved = JSON.parse(row.value) as Partial<Profile>;
-  return { ...base, ...saved, prefs: { ...base.prefs, ...saved.prefs }, supplements: { ...base.supplements, ...saved.supplements }, reminders: { ...base.reminders, ...saved.reminders } };
+  return { ...base, ...saved, prefs: { ...base.prefs, ...saved.prefs }, hiit: { ...base.hiit, ...saved.hiit }, supplements: { ...base.supplements, ...saved.supplements }, reminders: { ...base.reminders, ...saved.reminders } };
 }
 
-/** El perfil que usa toda la app: con las metas del día según la edad, la estatura y el último peso. */
+/** Lo que cambia con el tiempo: último peso y edad. */
+export const bodyOf = (p: Pick<Profile, 'startKg' | 'heightCm' | 'born'>) => ({ kg: latestWeight()?.value ?? p.startKg, heightCm: p.heightCm, age: p.born ? ageOf(p.born, toKey(new Date())) : null });
+
+/** El perfil que usa toda la app: con las metas y la variante de HIIT del día según la edad, la estatura y el último peso. */
 export function getProfile(): Profile {
   const p = storedProfile();
-  if (!p.autoGoals || !p.born) return p;
-  return { ...p, ...goalsFor({ kg: latestWeight()?.value ?? p.startKg, heightCm: p.heightCm, age: ageOf(p.born, toKey(new Date())), focus: p.focus }) };
+  const { age, ...body } = bodyOf(p);
+  const hiit = { ...p.hiit, variant: variantFor({ ...body, age, level: p.level, joints: p.hiit.joints }) };
+  return { ...p, hiit, ...(p.autoGoals && age !== null && goalsFor({ ...body, age, focus: p.focus })) };
 }
 
 export function saveProfile(patch: Partial<Profile>) {
@@ -139,10 +144,26 @@ export const setsOf = (sessionId: number) => all<SetRow>('SELECT * FROM sets WHE
 
 export function startSession(kind: SessionKind, adapted: boolean): number {
   const now = new Date();
-  return write('INSERT INTO sessions (date, kind, status, adapted, started_at, plan) VALUES (?, ?, ?, ?, ?, ?)', [
+  const id = write('INSERT INTO sessions (date, kind, status, adapted, started_at, plan) VALUES (?, ?, ?, ?, ?, ?)', [
     toKey(now), kind, 'activa', adapted ? 1 : 0, now.getTime(), planKey(getProfile()),
   ]).lastInsertRowId;
+  // La variante queda fija: un cambio de peso a mitad no mueve los intervalos.
+  if (kind === 'hiit') saveHiitRun(hiitRun(sessionById(id)!));
+  return id;
 }
+
+/** El HIIT en curso. Si no se llegó a guardar, se rehace desde la hora de inicio. */
+export function hiitRun(s: Session): HiitRun {
+  const row = first<{ value: string }>("SELECT value FROM kv WHERE key = 'hiit'");
+  const saved = row && (JSON.parse(row.value) as HiitRun);
+  if (saved?.session === s.id) return saved;
+  const { variant, joints, jumps } = getProfile().hiit;
+  return { session: s.id, options: { variant, joints, jumps }, adapted: s.adapted === 1, startedAt: s.started_at, pausedAt: null };
+}
+export const saveHiitRun = (run: HiitRun) => write("INSERT INTO kv (key, value) VALUES ('hiit', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", [JSON.stringify(run)]);
+
+/** Cuándo terminó el último HIIT completado. */
+export const lastHiitAt = () => first<{ t: number | null }>("SELECT MAX(ended_at) AS t FROM sessions WHERE kind = 'hiit' AND status = 'completada'")!.t;
 
 export const adaptSession = (id: number) => write('UPDATE sessions SET adapted = 1 WHERE id = ?', [id]);
 

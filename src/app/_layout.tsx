@@ -11,6 +11,7 @@ import { Button, T } from '@/components/ui';
 import { notifyChange, useProfile } from '@/lib/db';
 import { DEVICE } from '@/lib/device';
 import { syncReminders } from '@/lib/notifications';
+import { syncLive } from '@/lib/workout';
 
 export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
   return (
@@ -34,11 +35,13 @@ export default function RootLayout() {
   const { onboarded } = useProfile();
   useEffect(() => {
     void syncReminders();
+    syncLive(true);
     // Al volver a la app puede haber cambiado el día.
     const sub = AppState.addEventListener('change', (s) => {
       if (s !== 'active') return;
       notifyChange();
       void syncReminders();
+      syncLive(true);
     });
     return () => sub.remove();
   }, []);

@@ -1,23 +1,34 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
-import { Platform, useWindowDimensions, View } from 'react-native';
+import { useEffect, useState } from 'react';
+import { AppState, Platform, useWindowDimensions, View } from 'react-native';
 import Animated, { Extrapolation, FadeIn, FadeOut, interpolate, LinearTransition, scrollTo, useAnimatedReaction, useAnimatedRef, useAnimatedScrollHandler, useAnimatedStyle, useSharedValue, type SharedValue } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { scheduleOnRN, scheduleOnUI } from 'react-native-worklets';
 import { Figure } from '@/components/Figure';
+import { HiitClock } from '@/components/HiitClock';
 import { Icon } from '@/components/Icon';
 import { Rings, Roll } from '@/components/motion';
 import { StopSigns } from '@/components/safety';
 import { C, EASE_OUT, S } from '@/components/theme';
-import { KeepAwake, RestTimer, restFor, SetLogger, Technique, useNow, type Rest } from '@/components/training';
+import { KeepAwake, RestTimer, SetLogger, Technique, useNow } from '@/components/training';
 import { attempt, Bar, Button, Card, confirm, haptic, IconButton, ListRow, Press, Row, Screen, Stepper, T } from '@/components/ui';
 import { clock } from '@/lib/dates';
-import { activeSession, adaptSession, cancelSession, finishSession, setsOf, skipToday, startSession, useDb, useProfile, useToday, type Session } from '@/lib/db';
-import { repsLabel, type Exercise, type StrengthId } from '@/lib/exercises';
+import { activeSession, adaptSession, cancelSession, finishSession, hiitRun, lastHiitAt, setsOf, skipToday, startSession, useDb, useProfile, useToday, type Session } from '@/lib/db';
+import { exerciseById, repsLabel, type Exercise, type StrengthId } from '@/lib/exercises';
 import { DEVICE } from '@/lib/device';
-import { syncReminders } from '@/lib/notifications';
-import { planFor, routineMinutes, sessionMinutes, setsFor, type SessionKind } from '@/lib/plan';
-import { isStrength, programOf, routineExercises, strengthTitle } from '@/lib/programs';
+import { HIIT_REST_MS, hiitExercises, hiitMinutes, runMinutes, usesHiit } from '@/lib/hiit';
+import type { Rest } from '@/lib/live';
+import { askPermission, permissionState, syncReminders } from '@/lib/notifications';
+import { planFor, routineMinutes, sessionMinutes, sessionTitle, type SessionKind } from '@/lib/plan';
+import { isStrength, strengthTitle } from '@/lib/programs';
+import { sessionPlan, setCurrent, setRest, startRest, syncLive, takeJump, useRest } from '@/lib/workout';
+
+/** Android muestra la sesión en la pantalla de bloqueo si se le da permiso. Sin él, todo lo demás funciona igual. */
+async function allowLive() {
+  if (Platform.OS !== 'android' || (await permissionState()) !== 'sin-preguntar') return;
+  await askPermission();
+  syncLive(true);
+}
 
 const leave = () => (router.canGoBack() ? router.back() : router.replace('/'));
 
@@ -34,12 +45,12 @@ export default function SessionScreen() {
   const today = useToday();
   const active = useDb(activeSession);
   const planned = planFor(today, p).kind;
-  const kind: SessionKind = params.kind === 'caminata' || isStrength(params.kind) ? params.kind : planned === 'descanso' ? 'A' : planned;
+  const kind: SessionKind = params.kind === 'caminata' || isStrength(params.kind) || (params.kind === 'hiit' && usesHiit(p)) ? params.kind : planned === 'descanso' ? 'A' : planned;
   if (!active) return <CheckIn kind={kind} />;
   return (
     <>
-      {p.prefs.keepAwake && <KeepAwake />}
-      {active.kind === 'caminata' ? <Walk key={active.id} session={active} /> : <Strength key={active.id} session={active} routine={active.kind} startAt={params.ejercicio} />}
+      {(p.prefs.keepAwake || active.kind === 'hiit') && <KeepAwake />}
+      {active.kind === 'caminata' ? <Walk key={active.id} session={active} /> : active.kind === 'hiit' ? <Hiit key={active.id} session={active} /> : <Strength key={active.id} session={active} routine={active.kind} startAt={params.ejercicio} />}
     </>
   );
 }
@@ -48,8 +59,17 @@ export default function SessionScreen() {
 function CheckIn({ kind }: { kind: SessionKind }) {
   const p = useProfile();
   const [unwell, setUnwell] = useState(false);
-  const walk = kind === 'caminata';
-  const start = (adapted: boolean) => attempt(() => void startSession(kind, adapted)) && haptic.light();
+  const options = isStrength(kind)
+    ? { full: `Sesión completa, ${routineMinutes(kind, p)} min`, soft: `Una serie menos por ejercicio, ${routineMinutes(kind, p, true)} min` }
+    : kind === 'hiit'
+      ? { full: `Versión ${p.hiit.variant}, ${hiitMinutes(p.hiit.variant)} min`, soft: `Una vuelta menos, ${hiitMinutes(p.hiit.variant, true)} min` }
+      : { full: 'Caminata completa', soft: 'Camina menos tiempo y más lento' };
+  const tooSoon = useDb(() => kind === 'hiit' && Date.now() - (lastHiitAt() ?? 0) < HIIT_REST_MS, [kind]);
+  const start = (adapted: boolean) => {
+    if (!attempt(() => void startSession(kind, adapted))) return;
+    haptic.light();
+    if (kind !== 'caminata') allowLive().catch(() => {});
+  };
   const skip = () => {
     if (!attempt(() => skipToday(kind))) return;
     void syncReminders();
@@ -66,14 +86,16 @@ function CheckIn({ kind }: { kind: SessionKind }) {
         </>
       ) : (
         <>
-          <T color={C.muted}>{walk ? 'Caminata' : strengthTitle(kind)}</T>
+          <T color={C.muted}>{sessionTitle(kind)}</T>
           <T v="title">¿Cómo te sientes ahora?</T>
           <Card style={{ paddingVertical: 4, marginTop: 8 }}>
-            <ListRow icon="play" title="Bien, vamos" detail={walk ? 'Caminata completa' : `Sesión completa, ${routineMinutes(kind, p)} min`} onPress={() => start(false)} />
-            <ListRow icon="heart" iconBg={C.claySoft} iconColor={C.clay} title="Con poca energía" detail={walk ? 'Camina menos tiempo y más lento' : `Una serie menos por ejercicio, ${routineMinutes(kind, p, true)} min`} onPress={() => start(true)} />
+            <ListRow icon="play" title="Bien, vamos" detail={options.full} onPress={() => start(false)} />
+            <ListRow icon="heart" iconBg={C.claySoft} iconColor={C.clay} title="Con poca energía" detail={options.soft} onPress={() => start(true)} />
             <ListRow icon="warning" iconBg={C.dangerSoft} iconColor={C.danger} title="Me siento mal" detail="Mareos, vómitos, dolor u otro síntoma" last onPress={() => setUnwell(true)} />
           </Card>
-          {!walk && <T v="small" color={C.muted}>Calienta 5 minutos antes: marcha en el lugar, círculos de brazos y sentadillas sin peso.{p.place === 'gym' && ' Haz también una o dos series ligeras de los ejercicios con barra o máquina.'}</T>}
+          {tooSoon && <Card style={{ backgroundColor: C.claySoft }}><T v="strong" color={C.clay}>Hiciste HIIT hace menos de 48 horas</T><T v="small">Tu cuerpo aún se recupera. Hoy te conviene más caminar.</T><Button tone="plain" icon="walk" label="Cambiar por una caminata" onPress={() => router.setParams({ kind: 'caminata' })} /></Card>}
+          {kind === 'hiit' && <T v="small" color={C.muted}>Harás: {hiitExercises(p.hiit).map((id) => exerciseById(id)!.name.toLowerCase()).join(', ')}. Incluye 3 minutos de calentamiento. Ten cerca {p.hiit.variant !== 'suave' ? 'una mesa o un banco firme' : p.hiit.joints ? 'una pared y una colchoneta' : 'una pared y una silla firme'}.</T>}
+          {isStrength(kind) && <T v="small" color={C.muted}>Calienta 5 minutos antes: marcha en el lugar, círculos de brazos y sentadillas sin peso.{p.place === 'gym' && ' Haz también una o dos series ligeras de los ejercicios con barra o máquina.'}</T>}
         </>
       )}
     </Screen>
@@ -82,7 +104,7 @@ function CheckIn({ kind }: { kind: SessionKind }) {
 
 function SessionMenu({ session, onClose, onFinish }: { session: Session; onClose: () => void; onFinish: () => void }) {
   const cancel = () =>
-    confirm('¿Cancelar la sesión?', 'Se conservan las series que ya registraste, pero la sesión no contará como completada.', 'Cancelar sesión', () => {
+    confirm('¿Cancelar la sesión?', `${isStrength(session.kind) ? 'Se conservan las series que ya registraste, pero la' : 'La'} sesión no contará como completada.`, 'Cancelar sesión', () => {
       if (!attempt(() => cancelSession(session.id))) return;
       void syncReminders();
       leave();
@@ -92,7 +114,7 @@ function SessionMenu({ session, onClose, onFinish }: { session: Session; onClose
       <T v="title">Sesión en pausa</T>
       <Card style={{ paddingVertical: 4 }}>
         <ListRow icon="check" title="Terminar ahora" detail="Guarda lo que hiciste como completado" onPress={onFinish} />
-        {!session.adapted && <ListRow icon="heart" iconBg={C.claySoft} iconColor={C.clay} title="Hacerla más suave" detail={session.kind === 'caminata' ? 'Baja el ritmo y acorta el tiempo' : 'Quita una serie por ejercicio'} onPress={() => attempt(() => adaptSession(session.id)) && onClose()} />}
+        {!session.adapted && session.kind !== 'hiit' && <ListRow icon="heart" iconBg={C.claySoft} iconColor={C.clay} title="Hacerla más suave" detail={session.kind === 'caminata' ? 'Baja el ritmo y acorta el tiempo' : 'Quita una serie por ejercicio'} onPress={() => attempt(() => adaptSession(session.id)) && onClose()} />}
         <ListRow icon="timer" title="Salir y continuar después" detail="La encontrarás en la pantalla Hoy" onPress={leave} />
         <ListRow icon="close" iconBg={C.dangerSoft} iconColor={C.danger} title="Cancelar la sesión" detail="Si no te sientes bien, para aquí" last onPress={cancel} />
       </Card>
@@ -104,7 +126,7 @@ function SessionMenu({ session, onClose, onFinish }: { session: Session; onClose
 const Elapsed = ({ since }: { since: number }) => <T v="strong" color={C.muted} style={{ fontVariant: ['tabular-nums'] }} accessibilityLabel="Tiempo de sesión">{clock((useNow() - since) / 1000)}</T>;
 
 /** Una página del entrenamiento. Al deslizar, la ilustración acompaña al dedo. */
-function ExercisePage({ session, exercise: e, sets, page, x, width, active, onRest }: { session: Session; exercise: Exercise; sets: number; page: number; x: SharedValue<number>; width: number; active: boolean; onRest: (s: number) => void }) {
+function ExercisePage({ session, exercise: e, sets, page, x, width, active }: { session: Session; exercise: Exercise; sets: number; page: number; x: SharedValue<number>; width: number; active: boolean }) {
   const [technique, setTechnique] = useState(false);
   const hero = useAnimatedStyle(() => {
     const away = Math.abs(x.get() / width - page);
@@ -120,7 +142,7 @@ function ExercisePage({ session, exercise: e, sets, page, x, width, active, onRe
           <T v="strong" color={C.accent}>{sets} series × {repsLabel(e)}</T>
           <T v="small" color={C.muted} style={{ textAlign: 'center' }}>{e.muscles}</T>
         </View>
-        <SetLogger session={session} exercise={e} onRest={onRest} />
+        <SetLogger session={session} exercise={e} />
         <Animated.View layout={LinearTransition.duration(260).easing(EASE_OUT)}>
           <Card>
             <Press onPress={() => setTechnique(!technique)} accessibilityState={{ expanded: technique }} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 36 }}><T v="strong" style={{ flex: 1 }}>Técnica y errores frecuentes</T><Icon name={technique ? 'up' : 'down'} size={16} color={C.muted} /></Press>
@@ -132,20 +154,33 @@ function ExercisePage({ session, exercise: e, sets, page, x, width, active, onRe
   );
 }
 
+/** iPhone: pide el aviso de fin de descanso. Con la app a la vista lo retira 5 segundos antes, para no avisar dos veces. */
+function useRestAlert(rest: Rest | null) {
+  const on = useProfile().prefs.restAlert && Platform.OS === 'web';
+  useEffect(() => {
+    if (!on) return;
+    void syncReminders();
+    if (!rest || rest.muted) return;
+    const id = setTimeout(() => document.visibilityState === 'visible' && setRest({ ...rest, muted: true }), rest.endsAt - Date.now() - 5000);
+    return () => clearTimeout(id);
+  }, [on, rest]);
+}
+
 function Strength({ session, routine, startAt }: { session: Session; routine: StrengthId; startAt?: string }) {
-  const p = useProfile();
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
-  const list = routineExercises(routine, programOf(session.plan, p.level));
+  const plan = useDb(() => sessionPlan(session), [session]);
+  const list = plan.map((x) => x.exercise);
   const sets = useDb(() => setsOf(session.id), [session.id]);
-  const goal = (i: number) => setsFor(list[i], p.level, session.adapted === 1);
+  const goal = (i: number) => plan[i].sets;
   const count = (i: number) => sets.filter((s) => s.exercise_id === list[i].id).length;
   const [index, setIndex] = useState(() => {
     const asked = list.findIndex((e) => e.id === startAt);
     const pending = list.findIndex((_, i) => count(i) < goal(i));
     return asked >= 0 ? asked : Math.max(0, pending);
   });
-  const [rest, setRest] = useState<Rest | null>(null);
+  const rest = useRest(session);
+  useRestAlert(rest);
   const [menu, setMenu] = useState(false);
   const pager = useAnimatedRef<Animated.ScrollView>();
   const x = useSharedValue(index * width);
@@ -154,6 +189,16 @@ function Strength({ session, routine, startAt }: { session: Session; routine: St
   useAnimatedReaction(() => Math.round(x.get() / width), (now, before) => {
     if (before !== null && now !== before) scheduleOnRN(setIndex, now);
   });
+  const shown = list[index].id;
+  useEffect(() => setCurrent(shown), [shown]);
+  // Si se marcaron series con el teléfono bloqueado, al volver se abre el ejercicio que toca.
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => {
+      const to = state === 'active' ? takeJump(session) : undefined;
+      if (to) pager.current?.scrollTo({ x: list.findIndex((e) => e.id === to) * width, animated: false });
+    });
+    return () => sub.remove();
+  }, [session, list, width, pager]);
   const isLast = index === list.length - 1;
   const ready = count(index) >= goal(index);
   const totalSets = list.reduce((n, _, i) => n + goal(i), 0);
@@ -186,20 +231,27 @@ function Strength({ session, routine, startAt }: { session: Session; routine: St
         </Row>
       </View>
       <Animated.ScrollView ref={pager} horizontal pagingEnabled bounces={false} showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" onScroll={onScroll} scrollEventThrottle={16} contentOffset={{ x: index * width, y: 0 }} onLayout={() => index > 0 && x.get() === index * width && pager.current?.scrollTo({ x: index * width, animated: false })} style={{ flex: 1 }}>
-        {list.map((e, i) => <ExercisePage key={e.id} session={session} exercise={e} sets={goal(i)} page={i} x={x} width={width} active={i === index} onRest={(s) => setRest(restFor(s))} />)}
+        {list.map((e, i) => <ExercisePage key={e.id} session={session} exercise={e} sets={goal(i)} page={i} x={x} width={width} active={i === index} />)}
       </Animated.ScrollView>
       <View style={{ paddingHorizontal: S.page, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16) }}>
         {rest ? (
           <RestTimer rest={rest} onChange={setRest} onNext={ready && !isLast ? () => go(index + 1) : undefined} />
         ) : (
           <Animated.View entering={FadeIn.duration(200)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 68 }}>
-          <IconButton icon="timer" size={54} bg={C.raised} color={C.accent} label={`Descansar ${list[index].restSec} segundos`} onPress={() => setRest(restFor(list[index].restSec))} />
+          <IconButton icon="timer" size={54} bg={C.raised} color={C.accent} label={`Descansar ${list[index].restSec} segundos`} onPress={() => startRest(session, list[index].restSec)} />
           <View style={{ flex: 1 }}>{isLast ? <Button icon="flag" label="Terminar" accessibilityLabel="Terminar entrenamiento" tone={ready ? 'primary' : 'soft'} onPress={finish} /> : <Button label="Siguiente ejercicio" accessibilityLabel={`Siguiente: ${list[index + 1].name}`} tone={ready ? 'primary' : 'soft'} onPress={() => go(index + 1)} />}</View>
           </Animated.View>
         )}
       </View>
     </View>
   );
+}
+
+function Hiit({ session }: { session: Session }) {
+  const [menu, setMenu] = useState(false);
+  const finish = () => closeSession(session, runMinutes(hiitRun(session), Date.now()));
+  if (menu) return <SessionMenu session={session} onClose={() => setMenu(false)} onFinish={finish} />;
+  return <HiitClock session={session} onMenu={() => setMenu(true)} onFinish={finish} />;
 }
 
 function Walk({ session }: { session: Session }) {

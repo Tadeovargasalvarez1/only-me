@@ -704,6 +704,54 @@ export const EXERCISES: Exercise[] = [
     ],
     mistakes: ['Adelantar los codos.', 'Despegar la espalda del banco.', 'Cortar el recorrido abajo.'],
   },
+  {
+    id: 'boxeo-aire', name: 'Boxeo al aire', gear: 'cuerpo', group: 'movilidad',
+    muscles: 'Hombros, brazos y resistencia',
+    sets: 3, repsMin: 30, repsMax: 40, unit: 'seg', restSec: 45, usesWeight: false,
+    steps: [
+      'Ponte de pie con un pie algo adelantado y las rodillas sueltas.',
+      'Sube los puños cerca de la barbilla, con los codos pegados al cuerpo.',
+      'Lanza un puño al frente, a la altura del hombro, girando un poco el torso.',
+      'Vuelve a la guardia y lanza el otro. Suelta el aire en cada golpe.',
+    ],
+    mistakes: ['Estirar el codo de golpe hasta el tope.', 'Bajar la otra mano al golpear.', 'Encoger los hombros hacia las orejas.'],
+  },
+  {
+    id: 'paso-lateral', name: 'Paso lateral con brazos', gear: 'cuerpo', group: 'movilidad',
+    muscles: 'Piernas, hombros y resistencia',
+    sets: 3, repsMin: 30, repsMax: 40, unit: 'seg', restSec: 45, usesWeight: false,
+    steps: [
+      'Ponte de pie con los pies juntos y los brazos a los lados.',
+      'Da un paso a un lado y sube los dos brazos por fuera.',
+      'Vuelve al centro bajando los brazos.',
+      'Repite hacia el otro lado, sin saltar y con las rodillas algo dobladas.',
+    ],
+    mistakes: ['Dejar que la rodilla se vaya hacia adentro.', 'Pisar fuerte al apoyar.', 'Arquear la espalda al subir los brazos.'],
+  },
+  {
+    id: 'saltos-tijera', name: 'Saltos de tijera', gear: 'cuerpo', group: 'movilidad',
+    muscles: 'Piernas, hombros y resistencia',
+    sets: 3, repsMin: 20, repsMax: 40, unit: 'seg', restSec: 45, usesWeight: false,
+    steps: [
+      'Ponte de pie con los pies juntos y los brazos a los lados.',
+      'Salta abriendo las piernas y sube los brazos por fuera hasta arriba.',
+      'Cae suave, con la punta del pie primero y las rodillas algo dobladas.',
+      'Salta otra vez para volver al inicio. Si te molesta una articulación, haz el paso lateral.',
+    ],
+    mistakes: ['Caer con las rodillas rígidas.', 'Dejar que las rodillas se junten hacia adentro.', 'Caer con el talón primero.'],
+  },
+  {
+    id: 'sentadilla-salto', name: 'Sentadilla con salto', gear: 'cuerpo', group: 'piernas',
+    muscles: 'Cuádriceps, glúteos y resistencia',
+    sets: 3, repsMin: 8, repsMax: 12, unit: 'reps', restSec: 60, usesWeight: false,
+    steps: [
+      'Separa los pies al ancho de los hombros y baja a media sentadilla.',
+      'Empuja el suelo y salta, llevando los brazos hacia atrás.',
+      'Cae suave, con la punta del pie primero, doblando las rodillas.',
+      'Recupera el equilibrio antes de repetir. Si te cansas, hazla sin salto.',
+    ],
+    mistakes: ['Caer con las piernas estiradas.', 'Dejar que las rodillas se junten hacia adentro.', 'Seguir saltando cuando ya no controlas la caída.'],
+  },
 ];
 
 export const exerciseById = (id: string) => EXERCISES.find((e) => e.id === id);

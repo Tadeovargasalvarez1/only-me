@@ -23,7 +23,7 @@ export function upcomingTraining(p: Profile, now: Date, doneToday: boolean): Sch
     const key = addDays(today, i);
     const plan = planFor(key, p);
     if (plan.kind === 'descanso') continue;
-    const cfg = plan.kind === 'caminata' ? p.reminders.walk : p.reminders.training;
+    const cfg = plan.kind === 'caminata' || plan.kind === 'hiit' ? p.reminders.walk : p.reminders.training;
     if (!cfg.on) continue;
     const { hour, minute } = parseTime(cfg.time);
     const date = fromKey(key);

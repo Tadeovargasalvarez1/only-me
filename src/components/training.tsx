@@ -5,12 +5,14 @@ import { TextInput, View } from 'react-native';
 import Animated, { Easing, FadeInDown, ReduceMotion, useAnimatedProps, useSharedValue, withTiming } from 'react-native-reanimated';
 import Svg, { Circle } from 'react-native-svg';
 import { clock } from '@/lib/dates';
-import { lastSets, removeSet, saveSet, setsOf, useDb, useProfile, type Session } from '@/lib/db';
+import { lastSets, removeSet, setsOf, useDb, useProfile, type Session } from '@/lib/db';
 import { repsLabel, type Exercise } from '@/lib/exercises';
+import { addTime, type Rest } from '@/lib/live';
 import { advise, changeLoad, loadError, type Advice } from '@/lib/loads';
 import { setsFor } from '@/lib/plan';
 import { fmt, parseDecimal } from '@/lib/profile';
 import { programOf } from '@/lib/programs';
+import { chosen, markSet, pick } from '@/lib/workout';
 import { Figure } from './Figure';
 import { Icon } from './Icon';
 import { Check, Roll } from './motion';
@@ -35,10 +37,27 @@ export function KeepAwake() {
   return null;
 }
 
-export type Rest = { endsAt: number; total: number };
-export const restFor = (seconds: number): Rest => ({ endsAt: Date.now() + seconds * 1000, total: seconds });
-
 const ACircle = Animated.createAnimatedComponent(Circle);
+
+/** Anillo que se vacía hasta `endsAt`. En pausa (null) se queda en `left`. Tiempos en segundos salvo `endsAt`. */
+export function CountRing({ endsAt, left, total, size, width, color = C.accent }: { endsAt: number | null; left: number; total: number; size: number; width: number; color?: string }) {
+  const c = size / 2, r = c - width / 2, len = 2 * Math.PI * r;
+  const ring = useSharedValue(1);
+  const still = endsAt === null ? left : null;
+  useEffect(() => {
+    const remaining = still !== null ? still * 1000 : Math.max(0, endsAt! - Date.now());
+    ring.set(remaining / 1000 / total);
+    // Informa del tiempo restante, así que también corre con "Reducir movimiento".
+    if (still === null) ring.set(withTiming(0, { duration: remaining, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
+  }, [endsAt, still, total, ring]);
+  const arc = useAnimatedProps(() => ({ strokeDashoffset: len * (1 - ring.get()) }));
+  return (
+    <Svg width={size} height={size}>
+      <Circle cx={c} cy={c} r={r} stroke="#363B33" strokeWidth={width} fill="none" />
+      <ACircle animatedProps={arc} cx={c} cy={c} r={r} stroke={color} strokeWidth={width} fill="none" strokeLinecap="round" strokeDasharray={[len, len]} transform={`rotate(-90 ${c} ${c})`} />
+    </Svg>
+  );
+}
 
 /** Cuenta atrás por hora de fin, así sigue siendo exacta si el iPhone se bloquea. */
 export function RestTimer({ rest, onChange, onNext }: { rest: Rest; onChange: (r: Rest | null) => void; onNext?: () => void }) {
@@ -49,29 +68,18 @@ export function RestTimer({ rest, onChange, onNext }: { rest: Rest; onChange: (r
   const over = left <= 0;
   useEffect(() => {
     if (!over) return;
-    haptic.success();
+    // Al volver a la app con el descanso ya terminado no vibra: ya avisó la notificación.
+    if (Date.now() - rest.endsAt < 2000) haptic.success();
     done.current(null);
-  }, [over]);
-  const R = 21, len = 2 * Math.PI * R;
-  const ring = useSharedValue(1);
-  useEffect(() => {
-    const remaining = Math.max(0, rest.endsAt - Date.now());
-    ring.set(remaining / 1000 / rest.total);
-    // Informa del tiempo restante, así que también corre con "Reducir movimiento".
-    ring.set(withTiming(0, { duration: remaining, easing: Easing.linear, reduceMotion: ReduceMotion.Never }));
-  }, [rest, ring]);
-  const arc = useAnimatedProps(() => ({ strokeDashoffset: len * (1 - ring.get()) }));
+  }, [over, rest.endsAt]);
   return (
     <Animated.View entering={FadeInDown.duration(280).easing(EASE_OUT)} style={{ flexDirection: 'row', alignItems: 'center', gap: 12, backgroundColor: C.raised, borderRadius: 34, padding: 9, paddingRight: 12 }}>
-      <Svg width={50} height={50}>
-        <Circle cx={25} cy={25} r={R} stroke="#363B33" strokeWidth={5} fill="none" />
-        <ACircle animatedProps={arc} cx={25} cy={25} r={R} stroke={C.accent} strokeWidth={5} fill="none" strokeLinecap="round" strokeDasharray={[len, len]} transform="rotate(-90 25 25)" />
-      </Svg>
+      <CountRing size={47} width={5} endsAt={rest.endsAt} left={left} total={rest.total} />
       <View style={{ flex: 1 }}>
         <T v="number" accessibilityRole="timer" accessibilityLabel={`Descanso, quedan ${Math.ceil(left)} segundos`}>{clock(Math.ceil(left))}</T>
         <T v="small" color={C.muted}>Descanso</T>
       </View>
-      <Press accessibilityLabel="Sumar 15 segundos" onPress={() => { haptic.tick(); onChange({ endsAt: rest.endsAt + 15_000, total: rest.total + 15 }); }} style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', backgroundColor: '#31362E' }}><T v="small" style={{ fontWeight: '600' }}>+15 s</T></Press>
+      <Press accessibilityLabel="Sumar 15 segundos" onPress={() => { haptic.tick(); onChange(addTime(rest)); }} style={{ minHeight: 44, paddingHorizontal: 14, borderRadius: 22, justifyContent: 'center', backgroundColor: '#31362E' }}><T v="small" style={{ fontWeight: '600' }}>+15 s</T></Press>
       <IconButton icon="close" bg="#31362E" label="Saltar descanso" onPress={() => onChange(null)} />
       {onNext && <IconButton icon="next" bg={C.accent} color={C.onAccent} label="Siguiente ejercicio" onPress={onNext} />}
     </Animated.View>
@@ -143,16 +151,21 @@ function Dial({ label, hint, name, onStep, children }: { label: string; hint: st
 }
 
 /** Registro de series. El peso y las repeticiones elegidos se aplican a la siguiente serie que marques. */
-export function SetLogger({ session, exercise: e, onRest }: { session: Session; exercise: Exercise; onRest: (seconds: number) => void }) {
+export function SetLogger({ session, exercise: e }: { session: Session; exercise: Exercise }) {
   const p = useProfile();
   // Manda el lugar de esta sesión: en el gimnasio no valen las mancuernas de casa.
   const here = { ...p, place: programOf(session.plan, p.level).place };
   const { rows, before } = useDb(() => ({ rows: setsOf(session.id).filter((r) => r.exercise_id === e.id), before: lastSets(e.id, session.id) }), [session.id, e.id]);
   const last = before[0];
   const advice = advise(e, before, here, session.adapted === 1);
-  const recent = rows[rows.length - 1] ?? advice;
-  const [kgText, setKgText] = useState(recent.kg != null ? fmt(recent.kg, 2) : '');
-  const [reps, setReps] = useState(recent.reps);
+  const [start] = useState(() => chosen(session, e));
+  const [kgText, setKgText] = useState(start.kg != null ? fmt(start.kg, 2) : '');
+  const [reps, setReps] = useState(start.reps);
+  const choose = (n: number, text: string) => {
+    setReps(n);
+    setKgText(text);
+    if (!loadError(text)) pick(session, e, { reps: n, kg: e.usesWeight ? parseDecimal(text) : null });
+  };
   const kg = parseDecimal(kgText);
   const kgError = loadError(kgText);
   const planned = setsFor(e, p.level, session.adapted === 1);
@@ -165,10 +178,7 @@ export function SetLogger({ session, exercise: e, onRest }: { session: Session; 
   const toggle = (n: number, isDone: boolean) => {
     if (isDone) return attempt(() => removeSet(session.id, e.id, n)) && haptic.tick();
     if (kgError) return;
-    if (attempt(() => saveSet(session.id, e.id, n, reps, e.usesWeight ? kg : null))) {
-      haptic.success();
-      if (p.prefs.autoRest) onRest(e.restSec);
-    }
+    if (attempt(() => markSet(session, e, n, { reps, kg: e.usesWeight ? kg : null }))) haptic.success();
   };
 
   return (
@@ -176,14 +186,14 @@ export function SetLogger({ session, exercise: e, onRest }: { session: Session; 
       <AdviceCard advice={advice} />
       <View style={{ flexDirection: 'row', gap: 12 }}>
         {e.usesWeight && (
-          <Dial label="Peso" name="peso" hint={e.weightHint ?? ''} onStep={(dir) => setKgText(fmt(changeLoad(e, kg, dir, here), 2))}>
+          <Dial label="Peso" name="peso" hint={e.weightHint ?? ''} onStep={(dir) => choose(reps, fmt(changeLoad(e, kg, dir, here), 2))}>
             <Row style={{ justifyContent: 'center', gap: 4 }}>
-              <TextInput value={kgText} onChangeText={setKgText} keyboardType="decimal-pad" keyboardAppearance="dark" selectionColor={C.accent} placeholder="0" placeholderTextColor="#6F766A" selectTextOnFocus accessibilityLabel="Peso utilizado en kilos" maxFontSizeMultiplier={1.2} style={{ width: 72, fontSize: 32, fontWeight: '600', fontFamily: ROUNDED, color: kgError ? C.danger : C.ink, textAlign: 'right', padding: 0 }} />
+              <TextInput value={kgText} onChangeText={(t) => choose(reps, t)} keyboardType="decimal-pad" keyboardAppearance="dark" selectionColor={C.accent} placeholder="0" placeholderTextColor="#6F766A" selectTextOnFocus accessibilityLabel="Peso utilizado en kilos" maxFontSizeMultiplier={1.2} style={{ width: 72, fontSize: 32, fontWeight: '600', fontFamily: ROUNDED, color: kgError ? C.danger : C.ink, textAlign: 'right', padding: 0 }} />
               <T color={C.muted}>kg</T>
             </Row>
           </Dial>
         )}
-        <Dial label={seconds ? 'Segundos' : 'Repeticiones'} name={seconds ? 'segundos' : 'repeticiones'} hint={`Meta: ${repsLabel(e)}`} onStep={(dir) => setReps(Math.min(seconds ? 300 : 50, Math.max(step, reps + dir * step)))}>
+        <Dial label={seconds ? 'Segundos' : 'Repeticiones'} name={seconds ? 'segundos' : 'repeticiones'} hint={`Meta: ${repsLabel(e)}`} onStep={(dir) => choose(Math.min(seconds ? 300 : 50, Math.max(step, reps + dir * step)), kgText)}>
           <Roll value={reps}><T style={{ fontSize: 32, lineHeight: 40, fontWeight: '600', fontFamily: ROUNDED, textAlign: 'center' }} maxFontSizeMultiplier={1.2} accessibilityLiveRegion="polite">{reps}</T></Roll>
         </Dial>
       </View>

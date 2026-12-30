@@ -1,6 +1,7 @@
 import type { DayKey } from './dates.ts';
 import { healthyRange } from './goals.ts';
 import type { MuscleId } from './exercises.ts';
+import type { HiitVariant } from './hiit.ts';
 import type { Focus, Place } from './programs.ts';
 
 export type Level = 'principiante' | 'intermedio' | 'avanzado';
@@ -28,6 +29,8 @@ export type Profile = {
   place: Place;
   /** Músculos que quiere ver crecer más, hasta dos: suman ejercicios a las Rutinas A y B. */
   priorities: MuscleId[];
+  /** HIIT sin equipo. `joints`: molestias en rodillas, cadera o tobillos. `variant` no se elige: la calcula getProfile. */
+  hiit: { on: boolean; joints: boolean; jumps: boolean; variant: HiitVariant };
   /** Las de casa. En el gimnasio no se usan. */
   dumbbells: number[];
   /** Gimnasio: lo que pesa la barra sola y de cuánto en cuánto suben las máquinas. */
@@ -45,7 +48,7 @@ export type Profile = {
   programStart: string;
   /** Lo que ya toma. `scoopG`: proteína por medida; `scoops`: medidas al día. */
   supplements: { powder: boolean; scoopG: number; scoops: number; creatine: boolean; creatineG: number };
-  prefs: { haptics: boolean; keepAwake: boolean; autoRest: boolean };
+  prefs: { haptics: boolean; keepAwake: boolean; autoRest: boolean; /** Solo en la web. */ restAlert: boolean };
   reminders: Reminders;
 };
 
@@ -60,6 +63,7 @@ export const defaultProfile = (today: string): Profile => ({
   focus: 'recomponer',
   place: 'casa',
   priorities: [],
+  hiit: { on: false, joints: false, jumps: false, variant: 'suave' },
   dumbbells: [],
   barKg: 20,
   machineStep: 5,
@@ -71,7 +75,7 @@ export const defaultProfile = (today: string): Profile => ({
   medication: '',
   programStart: today,
   supplements: { powder: false, scoopG: 24, scoops: 1, creatine: false, creatineG: 5 },
-  prefs: { haptics: true, keepAwake: true, autoRest: true },
+  prefs: { haptics: true, keepAwake: true, autoRest: true, restAlert: false },
   reminders: {
     on: false,
     training: { on: true, time: '18:30' },

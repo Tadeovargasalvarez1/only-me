@@ -1,4 +1,5 @@
 import { SymbolView, type SymbolViewProps } from 'expo-symbols';
+import type { SessionKind } from '@/lib/plan';
 import { C } from './theme';
 
 const sym = <T extends Exclude<SymbolViewProps['name'], string>>(ios: T['ios'], md: T['android']) => ({ ios, android: md, web: md }) as T;
@@ -6,6 +7,7 @@ const sym = <T extends Exclude<SymbolViewProps['name'], string>>(ios: T['ios'], 
 const ICONS = {
   dumbbell: sym('dumbbell.fill', 'fitness_center'),
   walk: sym('figure.walk', 'directions_walk'),
+  bolt: sym('bolt.fill', 'bolt'),
   rest: sym('moon.zzz.fill', 'bedtime'),
   food: sym('fork.knife', 'restaurant'),
   scoop: sym('takeoutbag.and.cup.and.straw.fill', 'blender'),
@@ -24,6 +26,7 @@ const ICONS = {
   up: sym('chevron.up', 'keyboard_arrow_up'),
   timer: sym('timer', 'timer'),
   play: sym('play.fill', 'play_arrow'),
+  pause: sym('pause.fill', 'pause'),
   bell: sym('bell.fill', 'notifications'),
   heart: sym('heart.fill', 'favorite'),
   camera: sym('camera.fill', 'photo_camera'),
@@ -37,6 +40,7 @@ const ICONS = {
   warning: sym('exclamationmark.triangle.fill', 'warning'),
 };
 export type IconName = keyof typeof ICONS;
+export const kindIcon = (kind: SessionKind | 'descanso'): IconName => (kind === 'caminata' ? 'walk' : kind === 'hiit' ? 'bolt' : kind === 'descanso' ? 'rest' : 'dumbbell');
 
 /** Decorativo: el texto o la etiqueta accesible la pone el elemento que lo contiene. */
 export function Icon({ name, size = 20, color = C.ink }: { name: IconName; size?: number; color?: string }) {

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { LayoutAnimationConfig } from 'react-native-reanimated';
 import { View } from 'react-native';
 import { Rise, Segmented } from '@/components/motion';
+import { kindIcon } from '@/components/Icon';
 import { C } from '@/components/theme';
 import { ExerciseRow } from '@/components/training';
 import { Button, Card, Chip, haptic, Heading, ListRow, Screen, T } from '@/components/ui';
@@ -10,6 +11,7 @@ import { MUSCLE_WHY, WEEKLY_SETS } from '@/lib/coach';
 import { capitalize, DAYS, fromKey, mondayOf } from '@/lib/dates';
 import { setsSince, useDb, useProfile, useToday } from '@/lib/db';
 import { repsLabel, type MuscleId, type RoutineId } from '@/lib/exercises';
+import { hiitAvailable, hiitMinutes, usesHiit } from '@/lib/hiit';
 import { durationLabel, planFor, routineMinutes, setsFor, weekPlan } from '@/lib/plan';
 import { exercisesFor, FOCUS, MUSCLE_IDS, MUSCLE_TIPS, MUSCLES, PLACES, routineExercises, strengthTitle, takesPriorities } from '@/lib/programs';
 
@@ -28,7 +30,8 @@ export default function Training() {
       <T v="title">Entreno</T>
       <Card style={{ paddingVertical: 4, backgroundColor: C.sageSoft }}>
         <ListRow icon="flag" iconBg={C.card} title={FOCUS[p.focus].name} detail={`${PLACES.find((x) => x.id === p.place)!.label}. Toca para cambiar tu objetivo`} onPress={() => router.push('/objetivo')} />
-        <ListRow icon="heart" iconBg={C.card} title="Qué quieres ver crecer más" detail={!takesPriorities(p.focus) ? 'Tu plan es suave: no suma ejercicios extra' : p.priorities.length ? p.priorities.map((m) => MUSCLES[m].name).join(' y ') : 'Elige hasta dos músculos'} onPress={() => router.push('/objetivo')} last={p.place === 'libre'} />
+        <ListRow icon="heart" iconBg={C.card} title="Qué quieres ver crecer más" detail={!takesPriorities(p.focus) ? 'Tu plan es suave: no suma ejercicios extra' : p.priorities.length ? p.priorities.map((m) => MUSCLES[m].name).join(' y ') : 'Elige hasta dos músculos'} onPress={() => router.push('/objetivo')} last={p.place === 'libre' && !hiitAvailable(p)} />
+        {hiitAvailable(p) && <ListRow icon="bolt" iconBg={C.card} title="HIIT sin equipo" detail={usesHiit(p) ? `Versión ${p.hiit.variant}, ${hiitMinutes(p.hiit.variant)} min` : 'Opcional: esfuerzos cortos en vez de alguna caminata'} onPress={() => router.push('/objetivo')} last />}
         {p.place !== 'libre' && <ListRow icon="chart" iconBg={C.card} title="Tus pesos" detail="Con cuánto empiezas y cuándo subir" onPress={() => router.push('/cargas')} last />}
       </Card>
       <Card style={{ paddingVertical: 4 }}>
@@ -56,6 +59,7 @@ export default function Training() {
       ))}
       <Button icon="play" label={tab === 'musculo' ? `Empezar sesión de ${MUSCLES[muscle].name.toLowerCase()}` : `Empezar ${strengthTitle(routine)}`} onPress={() => router.push(`/sesion?kind=${routine}`)} />
       {tab === 'musculo' && <><Heading>Cómo darle prioridad</Heading><Card>{MUSCLE_TIPS.map((t) => <T key={t} v="small">{t}</T>)}<Button tone="plain" label="Ver fuentes" onPress={() => router.push('/objetivo')} /></Card></>}
+      {usesHiit(p) && <Button icon="bolt" tone="soft" label="Empezar HIIT" onPress={() => router.push('/sesion?kind=hiit')} />}
       <Button icon="walk" tone="soft" label="Empezar una caminata" onPress={() => router.push('/sesion?kind=caminata')} />
 
       <Button icon="dumbbell" tone="plain" label="Ver todos los ejercicios" onPress={() => router.push('/ejercicios')} />
@@ -63,7 +67,7 @@ export default function Training() {
       <Heading>Esta semana</Heading>
       <Card style={{ paddingVertical: 4 }}>
         {weekPlan(today, p).map(({ date, plan: d }, i) => (
-          <ListRow key={date} icon={d.kind === 'caminata' ? 'walk' : d.kind === 'descanso' ? 'rest' : 'dumbbell'} iconBg={date === today ? C.accent : C.sageSoft} iconColor={date === today ? C.onAccent : C.accent} title={capitalize(DAYS[fromKey(date).getDay()])} detail={d.title} last={i === 6} right={<T v="small" color={C.muted}>{date === today ? 'Hoy' : durationLabel(d, p)}</T>} />
+          <ListRow key={date} icon={kindIcon(d.kind)} iconBg={date === today ? C.accent : C.sageSoft} iconColor={date === today ? C.onAccent : C.accent} title={capitalize(DAYS[fromKey(date).getDay()])} detail={d.title} last={i === 6} right={<T v="small" color={C.muted}>{date === today ? 'Hoy' : durationLabel(d, p)}</T>} />
         ))}
       </Card>
       <T v="small" color={C.muted}>Las rutinas A y B se alternan.{p.place === 'gym' && ' En el gimnasio, puedes cambiar la caminata por cinta, bicicleta o elíptica.'}</T>

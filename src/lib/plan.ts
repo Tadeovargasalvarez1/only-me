@@ -1,22 +1,26 @@
 import { addDays, daysBetween, fromKey, mondayOf, type DayKey } from './dates.ts';
 import type { Exercise, RoutineId, StrengthId } from './exercises.ts';
+import { hiitDays, hiitMinutes, usesHiit } from './hiit.ts';
 import type { Level, Profile } from './profile.ts';
-import { FOCUS, routineExercises, type Program } from './programs.ts';
+import { FOCUS, routineExercises, strengthTitle, type Program } from './programs.ts';
 
-export type SessionKind = StrengthId | 'caminata';
+export type SessionKind = StrengthId | 'caminata' | 'hiit';
 export type DayPlan =
   | { kind: RoutineId; title: string }
   | { kind: 'caminata'; title: string; minutes: [number, number] }
+  | { kind: 'hiit'; title: string; minutes: number }
   | { kind: 'descanso'; title: string };
 
-type Schedule = Pick<Profile, 'programStart' | 'focus'>;
+type Schedule = Pick<Profile, 'programStart' | 'focus'> & Partial<Pick<Profile, 'place' | 'level' | 'hiit'>>;
 
 /** Las rutinas se alternan sin cortes. Con 3 días de fuerza: A-B-A, la semana siguiente B-A-B. Con 4: A-B-A-B. */
-export function planFor(day: DayKey, { programStart, focus }: Schedule): DayPlan {
+export function planFor(day: DayKey, p: Schedule): DayPlan {
+  const { programStart, focus } = p;
   const weekday = fromKey(day).getDay();
   const days = FOCUS[focus].week;
   const today = days[weekday];
   if (!today) return { kind: 'descanso', title: 'Descanso' };
+  if (today !== 'F' && p.hiit && usesHiit(p) && hiitDays(focus, p.level ?? 'principiante').includes(weekday)) return { kind: 'hiit', title: 'HIIT', minutes: hiitMinutes(p.hiit.variant) };
   if (today !== 'F') return { kind: 'caminata', title: 'Caminata', minutes: today };
   const week = Math.round(daysBetween(mondayOf(programStart), mondayOf(day)) / 7);
   const strengthDays = days.filter((d) => d === 'F').length;
@@ -26,8 +30,11 @@ export function planFor(day: DayKey, { programStart, focus }: Schedule): DayPlan
   return { kind: routine, title: `Rutina ${routine}` };
 }
 
-/** ¿Una sesión de este tipo cumple lo previsto? Hacer B en día de A también cuenta. */
-export const fulfills = (plan: DayPlan, kind: SessionKind) => plan.kind !== 'descanso' && (plan.kind === 'caminata') === (kind === 'caminata');
+const isCardio = (kind: SessionKind) => kind === 'caminata' || kind === 'hiit';
+export const sessionTitle = (kind: SessionKind) => (kind === 'caminata' ? 'Caminata' : kind === 'hiit' ? 'HIIT' : strengthTitle(kind));
+
+/** ¿Una sesión de este tipo cumple lo previsto? Hacer B en día de A también cuenta, y caminar en día de HIIT. */
+export const fulfills = (plan: DayPlan, kind: SessionKind) => plan.kind !== 'descanso' && isCardio(plan.kind) === isCardio(kind);
 
 export function weekPlan(day: DayKey, schedule: Schedule) {
   const monday = mondayOf(day);
@@ -56,6 +63,7 @@ export function routineMinutes(routine: StrengthId, program: Program, adapted = 
 export function durationLabel(plan: DayPlan, program: Program): string {
   if (plan.kind === 'descanso') return 'Día libre';
   if (plan.kind === 'caminata') return `${plan.minutes[0]}-${plan.minutes[1]} min`;
+  if (plan.kind === 'hiit') return `${plan.minutes} min`;
   return `${routineMinutes(plan.kind, program)} min`;
 }
 

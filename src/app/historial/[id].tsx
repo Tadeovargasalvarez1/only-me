@@ -10,8 +10,9 @@ import { longDate } from '@/lib/dates';
 import { deleteSession, sessionById, setsOf, useDb, useProfile } from '@/lib/db';
 import { EXERCISES } from '@/lib/exercises';
 import { advise } from '@/lib/loads';
+import { sessionTitle } from '@/lib/plan';
 import { fmt } from '@/lib/profile';
-import { FOCUS, isMuscle, PLACES, programOf, routineExercises, strengthTitle } from '@/lib/programs';
+import { FOCUS, isMuscle, isStrength, PLACES, programOf, routineExercises } from '@/lib/programs';
 
 export default function SessionDetail() {
   const params = useLocalSearchParams<{ id: string; nuevo?: string }>();
@@ -23,15 +24,15 @@ export default function SessionDetail() {
   const program = programOf(s.plan, p.level);
   const { focus, place } = program;
   // Al terminar, cada ejercicio dice qué peso toca la próxima vez.
-  const doses = isNew && s.kind !== 'caminata' ? routineExercises(s.kind, program) : [];
+  const doses = isNew && isStrength(s.kind) ? routineExercises(s.kind, program) : [];
   // Según las series registradas, no según el plan: así el historial no depende de cambios futuros en las rutinas.
   const order = [...sets].sort((a, b) => a.done_at - b.done_at).map((r) => r.exercise_id);
   const done = EXERCISES.filter((e) => order.includes(e.id)).sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
-  const stats = [[`${s.minutes ?? 0}`, 'minutos'], ...(s.kind === 'caminata' ? [] : [[`${sets.length}`, sets.length === 1 ? 'serie' : 'series']])];
+  const stats = [[`${s.minutes ?? 0}`, 'minutos'], ...(!isStrength(s.kind) ? [] : [[`${sets.length}`, sets.length === 1 ? 'serie' : 'series']])];
   return (
     <Screen footer={isNew ? <Button label="Volver a Hoy" onPress={() => router.dismissTo('/')} /> : undefined}>
       {isNew && <View style={{ alignItems: 'center', justifyContent: 'center', paddingVertical: 12 }}><Rings size={150} width={14} rings={[{ value: 1, color: C.accent, track: C.sageSoft }]} /><Animated.View entering={ZoomIn.delay(420).springify().duration(420).dampingRatio(0.6)} style={{ position: 'absolute' }}><Icon name="check" size={54} color={C.accent} /></Animated.View></View>}
-      <View><T v="title">{isNew ? (s.kind === 'caminata' ? 'Caminata completada' : 'Entrenamiento completado') : s.kind === 'caminata' ? 'Caminata' : strengthTitle(s.kind)}</T><T color={C.muted}>{longDate(s.date)}{s.adapted ? ', versión suave' : ''}</T>{s.kind !== 'caminata' && s.plan && <T v="small" color={C.muted}>{isMuscle(s.kind) ? '' : `${FOCUS[focus].name}. `}{PLACES.find((x) => x.id === place)!.label}</T>}</View>
+      <View><T v="title">{isNew ? (isStrength(s.kind) ? 'Entrenamiento completado' : s.kind === 'hiit' ? 'HIIT completado' : 'Caminata completada') : sessionTitle(s.kind)}</T><T color={C.muted}>{longDate(s.date)}{s.adapted ? ', versión suave' : ''}</T>{isStrength(s.kind) && s.plan && <T v="small" color={C.muted}>{isMuscle(s.kind) ? '' : `${FOCUS[focus].name}. `}{PLACES.find((x) => x.id === place)!.label}</T>}</View>
       <Card style={{ flexDirection: 'row', backgroundColor: C.card }}>{stats.map(([n, label]) => <View key={label} style={{ flex: 1 }}><T v="number">{n}</T><T v="small" color={C.muted}>{label}</T></View>)}</Card>
       {done.map((e) => {
         const mine = sets.filter((r) => r.exercise_id === e.id).sort((a, b) => a.set_no - b.set_no);

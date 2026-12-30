@@ -8,6 +8,7 @@ import { capitalize, DAYS } from '@/lib/dates';
 import { FOCUS } from '@/lib/programs';
 import { saveProfile, useProfile } from '@/lib/db';
 import { DEVICE } from '@/lib/device';
+import { usesHiit } from '@/lib/hiit';
 import { askPermission, permissionState, syncReminders, type PermissionState } from '@/lib/notifications';
 import type { Reminders } from '@/lib/profile';
 
@@ -75,7 +76,7 @@ export default function RemindersScreen() {
       </Card>
       <View style={{ gap: 12, opacity: active ? 1 : 0.55 }}>
         {single('training', 'dumbbell', 'Entrenamiento', 'Te dice si toca Rutina A o B')}
-        {single('walk', 'walk', 'Caminata', walkDays)}
+        {single('walk', 'walk', usesHiit(p) ? 'Caminata y HIIT' : 'Caminata', walkDays)}
         <Card>
           <ListRow icon="scale" title="Peso" detail="Una vez por semana" last right={sw('Peso', r.weight.on, (on) => save({ weight: { ...r.weight, on } }))} />
           {r.weight.on && (

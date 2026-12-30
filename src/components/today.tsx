@@ -3,7 +3,7 @@ import { fromKey } from '@/lib/dates';
 import { sessionsBetween, useDb } from '@/lib/db';
 import { fulfills, weekPlan } from '@/lib/plan';
 import type { Profile } from '@/lib/profile';
-import { Icon } from './Icon';
+import { Icon, kindIcon } from './Icon';
 import { C } from './theme';
 import { T } from './ui';
 
@@ -23,7 +23,7 @@ export function WeekStrip({ profile, today }: { profile: Profile; today: string 
           <View key={date} accessible accessibilityLabel={`${date === today ? 'Hoy, ' : ''}${fromKey(date).toLocaleDateString('es', { weekday: 'long' })}: ${plan.title}${done ? ', completado' : ''}`} style={{ alignItems: 'center', gap: 6, flex: 1 }}>
             <T v="small" color={isToday ? C.ink : C.muted} style={{ fontWeight: isToday ? '700' : '500' }} maxFontSizeMultiplier={1.3}>{LETTERS[fromKey(date).getDay()]}</T>
             <View style={{ width: 38, height: 38, borderRadius: 19, alignItems: 'center', justifyContent: 'center', backgroundColor: done ? C.accent : isToday ? C.sageSoft : C.card, borderWidth: 2, borderColor: isToday || done ? C.accent : 'transparent' }}>
-              {done ? <Icon name="check" size={16} color={color} /> : plan.kind === 'caminata' ? <Icon name="walk" size={18} color={color} /> : plan.kind === 'descanso' ? <Icon name="rest" size={15} color={color} /> : <T v="small" color={color} style={{ fontWeight: '700' }} maxFontSizeMultiplier={1.2}>{plan.kind}</T>}
+              {done ? <Icon name="check" size={16} color={color} /> : plan.kind === 'caminata' || plan.kind === 'hiit' ? <Icon name={kindIcon(plan.kind)} size={18} color={color} /> : plan.kind === 'descanso' ? <Icon name="rest" size={15} color={color} /> : <T v="small" color={color} style={{ fontWeight: '700' }} maxFontSizeMultiplier={1.2}>{plan.kind}</T>}
             </View>
           </View>
         );

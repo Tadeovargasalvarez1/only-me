@@ -4,12 +4,13 @@ import { ScrollView, View } from 'react-native';
 import { Figure } from '@/components/Figure';
 import { Roll, Segmented } from '@/components/motion';
 import { C, S } from '@/components/theme';
-import { KeepAwake, RestTimer, restFor, type Rest } from '@/components/training';
+import { KeepAwake, RestTimer } from '@/components/training';
 import { attempt, Bar, Button, Card, Chip, confirm, haptic, Heading, ListRow, Row, Screen, Stepper, T } from '@/components/ui';
 import { longDate } from '@/lib/dates';
 import { bestReps, laddersOf, saveLadder, useDb, useProfile } from '@/lib/db';
 import { exerciseById } from '@/lib/exercises';
 import { ladderExercises, ladderFor, LADDERS, ROUND_REST, RUNG_REST, type LadderKind } from '@/lib/ladder';
+import { restFor, type Rest } from '@/lib/live';
 
 export default function LadderScreen() {
   const p = useProfile();

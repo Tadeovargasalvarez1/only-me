@@ -1,12 +1,14 @@
 import { router } from 'expo-router';
+import { Fragment, useEffect, useState } from 'react';
 import { Platform, Switch } from 'react-native';
 import { C } from '@/components/theme';
 import { attempt, Card, Heading, ListRow, Screen, T } from '@/components/ui';
-import { latestWeight, saveProfile, useDb, useProfile, useToday } from '@/lib/db';
+import { getProfile, latestWeight, saveProfile, useDb, useProfile, useToday } from '@/lib/db';
 import { ageOf } from '@/lib/goals';
 import { supplementsLabel } from '@/components/supplements';
 import { capitalize } from '@/lib/dates';
 import { DEVICE } from '@/lib/device';
+import { askPermission, permissionState, syncReminders, type PermissionState } from '@/lib/notifications';
 import { fmt, type Profile } from '@/lib/profile';
 import { FOCUS, PLACES } from '@/lib/programs';
 
@@ -18,6 +20,26 @@ const ALL_PREFS: { key: keyof Profile['prefs']; title: string; detail: string }[
   { key: 'haptics', title: 'Vibración', detail: 'Al completar series y terminar descansos' },
 ];
 const PREFS = ALL_PREFS.filter((x) => !web || x.key !== 'haptics');
+const PREF_SWITCH = { trackColor: { true: C.accent, false: C.line }, ...(web && { activeThumbColor: '#FFFFFF' }) };
+
+/** Solo en la web: el iPhone no deja mostrar una cuenta atrás en el bloqueo, pero sí avisar cuando termina. */
+function RestAlert() {
+  const { prefs } = useProfile();
+  const [permission, setPermission] = useState<PermissionState>('sin-preguntar');
+  useEffect(() => void permissionState().then(setPermission).catch(() => {}), []);
+  const toggle = async (on: boolean) => {
+    const state = on ? await askPermission().catch(() => 'denegado' as const) : permission;
+    setPermission(state);
+    if (attempt(() => saveProfile({ prefs: { ...getProfile().prefs, restAlert: on && state === 'concedido' } }))) void syncReminders();
+  };
+  const detail = {
+    'no-disponible': process.env.EXPO_PUBLIC_AVISOS ? 'Añade onlyme a tu pantalla de inicio y ábrela desde ese icono' : 'Esta versión de onlyme no puede enviar avisos',
+    denegado: 'Bloqueado. Permítelo en Ajustes > Notificaciones > onlyme',
+    concedido: 'Con el teléfono bloqueado. Necesita internet',
+    'sin-preguntar': 'Con el teléfono bloqueado. Necesita internet',
+  }[permission];
+  return <ListRow title="Avisar al acabar el descanso" detail={detail} right={<Switch accessibilityLabel="Avisar al acabar el descanso" disabled={permission === 'no-disponible'} value={prefs.restAlert && permission === 'concedido'} {...PREF_SWITCH} onValueChange={(on) => void toggle(on)} />} />;
+}
 
 export default function ProfileScreen() {
   const p = useProfile();
@@ -50,8 +72,11 @@ export default function ProfileScreen() {
       <Card style={{ paddingVertical: 4 }}>
         <ListRow icon="bell" title="Recordatorios" detail={p.reminders.on ? 'Activados' : 'Desactivados'} onPress={() => router.push('/recordatorios')} />
         {PREFS.map((pref, i) => (
-          <ListRow key={pref.key} title={pref.title} detail={pref.detail} last={i === PREFS.length - 1}
-            right={<Switch accessibilityLabel={pref.title} value={p.prefs[pref.key]} trackColor={{ true: C.accent, false: C.line }} {...(web && { activeThumbColor: '#FFFFFF' })} onValueChange={(on) => void attempt(() => saveProfile({ prefs: { ...p.prefs, [pref.key]: on } }))} />} />
+          <Fragment key={pref.key}>
+          <ListRow title={pref.title} detail={pref.detail} last={i === PREFS.length - 1}
+            right={<Switch accessibilityLabel={pref.title} value={p.prefs[pref.key]} {...PREF_SWITCH} onValueChange={(on) => void attempt(() => saveProfile({ prefs: { ...p.prefs, [pref.key]: on } }))} />} />
+          {web && pref.key === 'autoRest' && <RestAlert />}
+          </Fragment>
         ))}
       </Card>
 
@@ -60,7 +85,7 @@ export default function ProfileScreen() {
         <ListRow icon="person" title="Medicamento informado por ti" detail={p.medication || 'Ninguno'} onPress={edit} />
         <ListRow icon="heart" title="Entrena con seguridad" detail="Cuándo parar y cuándo buscar ayuda" onPress={() => router.push('/seguridad')} last />
       </Card>
-      <T v="small" color={C.muted}>onlyme no es un dispositivo médico. {web ? 'Tus registros se guardan solo en este iPhone. Si activas los recordatorios, el servicio de avisos solo conoce sus horas.' : `Todos tus datos se guardan solo en este ${DEVICE}.`}</T>
+      <T v="small" color={C.muted}>onlyme no es un dispositivo médico. {web ? 'Tus registros se guardan solo en este iPhone. Si activas los recordatorios o el aviso del descanso, el servicio de avisos solo conoce sus horas.' : `Todos tus datos se guardan solo en este ${DEVICE}.`}</T>
     </Screen>
   );
 }

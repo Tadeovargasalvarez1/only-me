@@ -1,6 +1,7 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { ScrollView, View } from 'react-native';
+import { kindIcon } from '@/components/Icon';
 import { LineChart } from '@/components/LineChart';
 import { Item, Roll, Segmented } from '@/components/motion';
 import { PhotoImage } from '@/components/PhotoImage';
@@ -12,7 +13,8 @@ import { DEVICE } from '@/lib/device';
 import { EXERCISES, exerciseById } from '@/lib/exercises';
 import { addPhoto } from '@/lib/photos';
 import { fmt } from '@/lib/profile';
-import { routineWith, strengthTitle } from '@/lib/programs';
+import { sessionTitle } from '@/lib/plan';
+import { isStrength, routineWith } from '@/lib/programs';
 import { milestones, progressFraction, weightSummary } from '@/lib/progress';
 
 type Tab = 'peso' | 'cintura' | 'fuerza';
@@ -32,7 +34,7 @@ export default function Progress() {
   const d = useDb(() => ({ weights: measuresOf('peso'), waist: measuresOf('cintura'), sessions: completedSessions(), photos: photos(), strength: strengthSeries(exercise.id, exercise.usesWeight), proteinDays: daysReaching('meals', p.proteinMin), waterDays: daysReaching('water', p.waterMl) }), [exercise, p.proteinMin, p.waterMl]);
 
   const kg = d.weights[d.weights.length - 1]?.value ?? p.startKg;
-  const goals = milestones({ startKg: p.startKg, goalKg: p.goalKg, weights: d.weights, strength: d.sessions.filter((s) => s.kind !== 'caminata').map((s) => s.date), walks: d.sessions.filter((s) => s.kind === 'caminata').map((s) => s.date), proteinDays: d.proteinDays, waterDays: d.waterDays });
+  const goals = milestones({ startKg: p.startKg, goalKg: p.goalKg, weights: d.weights, strength: d.sessions.filter((s) => isStrength(s.kind)).map((s) => s.date), walks: d.sessions.filter((s) => s.kind === 'caminata').map((s) => s.date), proteinDays: d.proteinDays, waterDays: d.waterDays });
   const reached = goals.filter((g) => g.date).length;
   const measures = tab === 'cintura' ? d.waist : d.weights;
   const unit = tab === 'cintura' ? 'cm' : 'kg';
@@ -95,7 +97,7 @@ export default function Progress() {
       <Heading>Entrenamientos</Heading>
       {history.length === 0 ? <Empty icon="dumbbell" title="Tu historial empieza hoy" text="Cada entrenamiento y caminata que completes aparecerá aquí." /> : (
         <Card style={{ paddingVertical: 4 }}>
-          {(allSessions ? history : history.slice(0, 5)).map((s, i, arr) => <ListRow key={s.id} icon={s.kind === 'caminata' ? 'walk' : 'dumbbell'} title={s.kind === 'caminata' ? 'Caminata' : strengthTitle(s.kind)} detail={`${longDate(s.date)}, ${s.minutes} min`} last={i === arr.length - 1} onPress={() => router.push(`/historial/${s.id}`)} />)}
+          {(allSessions ? history : history.slice(0, 5)).map((s, i, arr) => <ListRow key={s.id} icon={kindIcon(s.kind)} title={sessionTitle(s.kind)} detail={`${longDate(s.date)}, ${s.minutes} min`} last={i === arr.length - 1} onPress={() => router.push(`/historial/${s.id}`)} />)}
         </Card>
       )}
       {history.length > 5 && <Button tone="plain" label={allSessions ? 'Ver menos' : `Ver los ${history.length}`} onPress={() => setAllSessions(!allSessions)} />}

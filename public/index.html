@@ -20,7 +20,8 @@
       :focus { outline: none; }
       @media (hover: hover) { :focus-visible:not(input, textarea) { outline: 2px solid #B4DDAC; outline-offset: 2px; } }
       ::selection { background: rgba(180, 221, 172, 0.35); }
-      #root { display: flex; height: 100%; flex: 1; }
+      /* clip: las pantallas entran desde la derecha. Si la app se abre directa en una, ese borde ensancharía la página y los toques caerían fuera de sitio. */
+      #root { display: flex; height: 100%; flex: 1; overflow: clip; }
     </style>
   </head>
   <body>

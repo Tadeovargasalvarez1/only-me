@@ -52,7 +52,9 @@ async function show(data) {
     found = (await saved.json()).filter((a) => a.at === at);
   } catch {}
   if (!found.length) found = [{ title: 'onlyme', body: 'Tienes un recordatorio.', url: '/' }];
-  await Promise.all(found.map((a) => self.registration.showNotification(a.title, { body: a.body, icon: '${BASE}/icono-512.png', lang: 'es', data: { url: a.url } })));
+  // Se cierra el del descanso anterior: si se reemplazara, el nuevo podría llegar sin sonar.
+  for (const { tag } of found) if (tag) for (const n of await self.registration.getNotifications({ tag })) n.close();
+  await Promise.all(found.map((a) => self.registration.showNotification(a.title, { body: a.body, icon: '${BASE}/icono-512.png', lang: 'es', tag: a.tag, data: { url: a.url } })));
 }
 self.addEventListener('push', (e) => e.waitUntil(show(e.data)));
 self.addEventListener('notificationclick', (e) => {

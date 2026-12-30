@@ -1,7 +1,7 @@
 import { router } from 'expo-router';
 import { View } from 'react-native';
 import { Figure } from '@/components/Figure';
-import { Icon, type IconName } from '@/components/Icon';
+import { Icon, kindIcon, type IconName } from '@/components/Icon';
 import { Check, Rings, Roll } from '@/components/motion';
 import { CreatineRow } from '@/components/supplements';
 import { C } from '@/components/theme';
@@ -10,6 +10,7 @@ import { attempt, Bar, Button, Card, haptic, IconButton, ListRow, Press, Row, Sc
 import { longDate } from '@/lib/dates';
 import { activeSession, addWater, latestWeight, mealsOn, proteinOn, sessionsBetween, useDb, useProfile, useToday, waterOn } from '@/lib/db';
 import { durationLabel, fulfills, planFor } from '@/lib/plan';
+import { HIIT } from '@/lib/hiit';
 import { fmt } from '@/lib/profile';
 import { routineExercises } from '@/lib/programs';
 import { kgLeft, progressFraction } from '@/lib/progress';
@@ -75,13 +76,13 @@ export default function Today() {
                 {resting ? 'El músculo crece cuando descansas. Duerme bien y come tu proteína.'
                   : done ? `Completada en ${done.minutes} min. Buen trabajo.`
                   : cancelled ? 'La dejaste para otro día. Escuchar al cuerpo también es entrenar.'
-                  : plan.kind === 'caminata' ? 'A un ritmo que te permita conversar.' : p.place === 'gym' ? 'En el gimnasio.' : p.place === 'libre' ? 'En casa, sin equipo.' : 'En casa, con tus mancuernas.'}
+                  : plan.kind === 'caminata' ? 'A un ritmo que te permita conversar.' : plan.kind === 'hiit' ? `${HIIT[p.hiit.variant].effort} Si lo prefieres, camina.` : p.place === 'gym' ? 'En el gimnasio.' : p.place === 'libre' ? 'En casa, sin equipo.' : 'En casa, con tus mancuernas.'}
               </T>
             </View>
-            {plan.kind === 'A' || plan.kind === 'B' ? <Figure id={routineExercises(plan.kind, p)[0].id} size={136} animated={!done} /> : <View style={{ width: 110, height: 120, alignItems: 'center', justifyContent: 'center' }}><Icon name={resting ? 'rest' : 'walk'} size={68} color={C.sage} /></View>}
+            {plan.kind === 'A' || plan.kind === 'B' ? <Figure id={routineExercises(plan.kind, p)[0].id} size={136} animated={!done} /> : <View style={{ width: 110, height: 120, alignItems: 'center', justifyContent: 'center' }}><Icon name={kindIcon(plan.kind)} size={68} color={C.sage} /></View>}
           </Row>
           {done ? <Button tone="soft" label="Ver resumen" onPress={() => router.push(`/historial/${done.id}`)} />
-            : !resting && <Button icon="play" label={d.active ? 'Continuar' : plan.kind === 'caminata' ? 'Empezar caminata' : 'Empezar entrenamiento'} onPress={start} />}
+            : !resting && <Button icon="play" label={d.active ? 'Continuar' : plan.kind === 'caminata' ? 'Empezar caminata' : plan.kind === 'hiit' ? 'Empezar HIIT' : 'Empezar entrenamiento'} onPress={start} />}
         </Card>
       </View>
 

@@ -2,13 +2,15 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { addDays, clock, longDate, mondayOf } from './dates.ts';
 import { EXERCISES, exerciseById } from './exercises.ts';
-import { durationLabel, nextWeight, planFor, routineMinutes, sessionMinutes, setsFor, weekPlan } from './plan.ts';
+import { durationLabel, fulfills, nextWeight, planFor, routineMinutes, sessionMinutes, setsFor, weekPlan } from './plan.ts';
+import { elapsedOf, hiitDays, hiitExercises, hiitMinutes, hiitSteps, pauseRun, positionAt, resumeRun, runMinutes, totalSeconds, usesHiit, variantFor, type HiitRun } from './hiit.ts';
 import { defaultProfile, formFromProfile, parseDecimal, parseDumbbells, validateProfile } from './profile.ts';
 import { ageOf, bornFrom, goalsFor } from './goals.ts';
 import { advise, changeLoad, mergeLoads, startLoad, weightedExercises } from './loads.ts';
 import { AIMS, aimOf, IDEAS, ideaFoods, ideaKcal, ideaProtein, ideasFor, menuFor, menuNote } from './ideas.ts';
 import { FOODS, MEAL_SLOTS } from './foods.ts';
 import { creatineAdvice, creatineFor, directionOf, foodFor, growthSteps, MUSCLE_WHY, paceAdvice, paceFor, powderAdvice, weeklyChange } from './coach.ts';
+import { addTime, hiitSegments, nextTurn, strengthSegments } from './live.ts';
 import { ladderExercises, ladderFor, LADDERS } from './ladder.ts';
 import { exercisesFor, FOCUS, FOCUS_IDS, isStrength, MUSCLE_IDS, PLACES, planKey, programOf, routineExercises, routineWith } from './programs.ts';
 import { kgLeft, milestones, progressFraction, weightSummary } from './progress.ts';
@@ -153,6 +155,7 @@ test('los 18 planes son válidos: equipo disponible, sin repetidos, duración ra
     assert.ok(new Set(list.map((e) => e.id)).size === list.length && total >= 6 && total <= 13, `${place} ${m} ${level}: ${total} series`);
   }
   assert.ok(isStrength('pecho') && isStrength('A') && !isStrength('caminata') && !isStrength(undefined) && !isStrength('toString'));
+  for (const variant of ['suave', 'media', 'fuerte'] as const) for (const joints of [true, false]) for (const jumps of [true, false]) hiitExercises({ variant, joints, jumps }).forEach((id) => used.add(id));
   assert.deepEqual(EXERCISES.filter((e) => !used.has(e.id)).map((e) => e.id), [], 'todos los ejercicios están en algún plan');
   assert.equal(routineWith('press-banca', { place: 'casa', focus: 'musculo', level: 'principiante' }), undefined);
   assert.equal(routineWith('peso-muerto', { place: 'gym', focus: 'fuerza', level: 'principiante' }), 'B');
@@ -375,4 +378,141 @@ test('la web reserva espacio al abrir cada archivo, para no congelarse al guarda
   assert.equal(asked, 1);
   file.truncate(500_000);
   assert.equal(asked, 1);
+});
+
+const HIIT = { ...P, place: 'libre' as const, level: 'intermedio' as const, hiit: { on: true, joints: false, jumps: false, variant: 'media' as const } };
+
+test('HIIT: la variante depende del nivel, el IMC, la edad y las molestias', () => {
+  const body = { level: 'avanzado', kg: 70, heightCm: 170, age: 30, joints: false } as const;
+  assert.equal(variantFor(body), 'fuerte');
+  assert.equal(variantFor({ ...body, level: 'intermedio' }), 'media');
+  assert.equal(variantFor({ ...body, level: 'principiante' }), 'suave');
+  assert.equal(variantFor({ ...body, kg: 86.6 }), 'fuerte', 'IMC 29,97');
+  assert.equal(variantFor({ ...body, kg: 86.7 }), 'suave', 'IMC 30');
+  assert.equal(variantFor({ ...body, age: 64 }), 'fuerte');
+  assert.equal(variantFor({ ...body, age: 65 }), 'suave');
+  assert.equal(variantFor({ ...body, age: null }), 'suave', 'sin edad, lo prudente');
+  assert.equal(variantFor({ ...body, joints: true }), 'suave');
+});
+
+test('HIIT: ejercicios sin equipo, y saltos solo si se piden en media o fuerte', () => {
+  const JUMPS = ['saltos-tijera', 'sentadilla-salto'];
+  for (const variant of ['suave', 'media', 'fuerte'] as const) for (const joints of [true, false]) for (const jumps of [true, false]) {
+    const ids = hiitExercises({ variant, joints, jumps });
+    const name = `${variant} ${joints} ${jumps}`;
+    assert.equal(new Set(ids).size, 4, name);
+    assert.ok(ids.every((id) => exerciseById(id)?.gear === 'cuerpo'), name);
+    assert.equal(ids.filter((id) => JUMPS.includes(id)).length, jumps && !joints && variant !== 'suave' ? 2 : 0, name);
+    assert.equal(ids.includes('sentarse-pararse'), variant === 'suave' && !joints, name);
+  }
+});
+
+test('HIIT: duración de cada variante, y una vuelta menos con poca energía', () => {
+  assert.deepEqual((['suave', 'media', 'fuerte'] as const).map((v) => hiitMinutes(v)), [17, 17, 21]);
+  assert.deepEqual((['suave', 'media', 'fuerte'] as const).map((v) => hiitMinutes(v, true)), [11, 13, 17]);
+  const steps = hiitSteps(HIIT.hiit, false);
+  assert.equal(steps.filter((x) => x.phase === 'trabajo').length, 12);
+  assert.deepEqual([steps[0].phase, steps[0].seconds, steps.at(-1)!.phase, steps.at(-1)!.seconds], ['calentamiento', 180, 'calma', 120]);
+  steps.forEach((x, i) => { if (x.phase === 'descanso') assert.equal(x.exercise, steps[i + 1].exercise, 'el descanso enseña lo que viene'); });
+});
+
+test('HIIT: cambia caminatas, nunca fuerza, y deja 48 horas o más', () => {
+  for (const focus of FOCUS_IDS.filter((f) => f !== 'salud')) for (const level of ['principiante', 'intermedio', 'avanzado'] as const) {
+    const p = { ...HIIT, focus, level };
+    const days = Array.from({ length: 21 }, (_, i) => ({ i, plan: planFor(addDays(START, i), p), plain: planFor(addDays(START, i), { programStart: START, focus }) }));
+    const hiit = days.filter((d) => d.plan.kind === 'hiit');
+    assert.ok(hiit.every((d) => d.plain.kind === 'caminata'), focus);
+    assert.ok(hiit.every((d, n) => n === 0 || d.i - hiit[n - 1].i >= 2), `${focus}: 48 horas`);
+    assert.equal(hiit.length, 3 * (level === 'principiante' || focus === 'grasa' || focus === 'fuerza' ? 1 : 2), `${focus} ${level}`);
+    assert.ok(days.every((d) => d.plan.kind === 'hiit' || d.plan.kind === d.plain.kind));
+  }
+  assert.deepEqual(hiitDays('recomponer', 'intermedio'), [2, 6]);
+  assert.deepEqual(hiitDays('recomponer', 'principiante'), [2]);
+});
+
+test('HIIT: solo sin equipo y fuera del plan de salud; apagado no cambia nada', () => {
+  assert.ok(usesHiit(HIIT));
+  for (const p of [P, { ...HIIT, place: 'casa' as const }, { ...HIIT, place: 'gym' as const }, { ...HIIT, focus: 'salud' as const }, { ...HIIT, hiit: { ...HIIT.hiit, on: false } }]) {
+    assert.ok(!usesHiit(p));
+    assert.ok(weekPlan(START, p).every((d) => d.plan.kind !== 'hiit'));
+  }
+});
+
+test('HIIT: caminar también cumple el día, y no cuenta como fuerza', () => {
+  const plan = planFor('2026-12-26', HIIT);
+  assert.deepEqual(plan, { kind: 'hiit', title: 'HIIT', minutes: 17 });
+  assert.equal(durationLabel(plan, HIIT), '17 min');
+  assert.ok(fulfills(plan, 'hiit') && fulfills(plan, 'caminata') && !fulfills(plan, 'A'));
+  assert.ok(fulfills(planFor('2026-12-24', HIIT), 'hiit') && !fulfills(planFor(START, HIIT), 'hiit') && !fulfills(planFor('2026-12-27', HIIT), 'hiit'));
+  assert.ok(!isStrength('hiit'));
+  const saturday = upcomingTraining(HIIT, new Date(2026, 11, 26, 9, 0), false)[0];
+  assert.equal(saturday.title, 'Hoy toca HIIT');
+  assert.equal(upcomingTraining({ ...HIIT, reminders: { ...P.reminders, walk: { ...P.reminders.walk, on: false } } }, new Date(2026, 11, 26, 9, 0), false)[0].title.startsWith('Hoy toca Rutina'), true, 'usa el aviso de la caminata');
+});
+
+test('HIIT: el tiempo sale de la hora, con pausas, y no cuenta de más', () => {
+  const steps = hiitSteps(HIIT.hiit, false);
+  const run: HiitRun = { session: 1, options: HIIT.hiit, adapted: false, startedAt: 1_000_000, pausedAt: null };
+  const at = (s: number) => run.startedAt + s * 1000;
+  assert.deepEqual({ ...positionAt(steps, 0), step: null }, { index: 0, left: 180, step: null });
+  assert.equal(positionAt(steps, 179.9)!.index, 0);
+  assert.equal(positionAt(steps, 180)!.index, 1);
+  assert.equal(positionAt(steps, 215)!.left, 25);
+  assert.equal(positionAt(steps, totalSeconds(steps) - 0.1)!.step.phase, 'calma');
+  assert.equal(positionAt(steps, totalSeconds(steps)), null);
+  const paused = pauseRun(run, at(200));
+  assert.equal(elapsedOf(paused, at(9999)), 200);
+  assert.deepEqual(pauseRun(paused, at(500)), paused, 'pausar dos veces no pierde tiempo');
+  const resumed = resumeRun(paused, at(1000));
+  assert.equal(elapsedOf(resumed, at(1010)), 210);
+  assert.deepEqual(resumeRun(resumed, at(2000)), resumed);
+  assert.equal(elapsedOf(run, run.startedAt - 5000), 0, 'si el reloj retrocede');
+  assert.equal(runMinutes(run, at(36_000)), 17, 'olvidada diez horas');
+  assert.equal(runMinutes(run, at(5)), 1);
+  assert.equal(runMinutes(paused, at(36_000)), 3);
+});
+
+const PLAN = ['sentadilla-libre', 'puente-gluteo'].map((id) => ({ exercise: exerciseById(id)!, sets: 2 }));
+const did = (exercise_id: string, set_no: number) => ({ exercise_id, set_no });
+
+test('bloqueo: qué serie toca, con huecos, ejercicios completos y todo hecho', () => {
+  const [a, b] = PLAN.map((x) => x.exercise.id);
+  const turn = (done: ReturnType<typeof did>[], current?: string) => { const t = nextTurn(PLAN, done, current); return t && [t.exercise.id, t.set, t.total]; };
+  assert.deepEqual(turn([]), [a, 1, 2]);
+  assert.deepEqual(turn([], b), [b, 1, 2], 'manda el ejercicio a la vista');
+  assert.deepEqual(turn([did(a, 2)]), [a, 1, 2], 'se deshizo la primera');
+  assert.deepEqual(turn([did(a, 1), did(a, 2)], a), [b, 1, 2]);
+  assert.deepEqual(turn([did(b, 1), did(b, 2)], b), [a, 1, 2], 'vuelve a lo que quedó pendiente');
+  assert.equal(turn([did(a, 1), did(a, 2), did(b, 1), did(b, 2)], b), null);
+  assert.deepEqual(turn([did(a, 1), did(a, 2)], 'otro'), [b, 1, 2]);
+});
+
+test('bloqueo: textos y botones de cada momento', () => {
+  const turn = nextTurn(PLAN, [did('sentadilla-libre', 1)])!;
+  const rest = { endsAt: 5000, total: 60 };
+  assert.deepEqual(strengthSegments(turn, { reps: 12, kg: null }, null), [{ until: null, title: turn.exercise.name, text: 'Serie 2 de 2 · 12 repeticiones', actions: [{ id: 'hecha/sentadilla-libre/2', label: 'Hecha' }] }]);
+  const [pause, work] = strengthSegments(turn, { reps: 12, kg: 7.5 }, rest);
+  assert.deepEqual([pause.until, pause.title, pause.text, pause.actions.map((x) => x.label)], [5000, 'Descanso', `Después: ${turn.exercise.name}, serie 2 de 2`, ['+15 s', 'Saltar']]);
+  assert.deepEqual([work.until, work.text], [null, 'Serie 2 de 2 · 12 repeticiones con 7,5 kg']);
+  assert.deepEqual(strengthSegments(null, null, rest).map((s) => [s.title, s.actions.length]), [['Entrenamiento listo', 0]]);
+  for (const exercise of EXERCISES) assert.ok(strengthSegments({ exercise, set: 1, total: 3 }, { reps: 10, kg: null }, null)[0].text.length < 60, exercise.id);
+  assert.deepEqual(addTime({ ...rest, session: 3, muted: true }), { endsAt: 20_000, total: 75, session: 3, muted: false });
+});
+
+test('bloqueo: los intervalos del HIIT coinciden con los de la app', () => {
+  const run: HiitRun = { session: 1, options: { variant: 'media', joints: false, jumps: false }, adapted: false, startedAt: 1_000_000, pausedAt: null };
+  const steps = hiitSteps(run.options, false);
+  const list = hiitSegments(run);
+  assert.equal(list.length, steps.length + 1);
+  for (const s of [0, 180, 215, 700, totalSeconds(steps) - 1]) {
+    const now = run.startedAt + s * 1000;
+    const shown = list.find((x) => x.until === null || x.until > now)!;
+    const at = positionAt(steps, s)!;
+    assert.equal(shown, list[at.index]);
+    assert.equal((shown.until! - now) / 1000, at.left);
+  }
+  assert.equal(list[1].text, 'Vuelta 1 de 3');
+  assert.deepEqual(list.at(-1), { until: null, title: 'HIIT completo', text: 'Ábrelo para terminar', actions: [] });
+  const paused = hiitSegments(pauseRun(run, run.startedAt + 192_000));
+  assert.deepEqual(paused.map((x) => [x.until, x.text, x.actions[0].id]), [[null, `${list[1].title}, quedan 0:18`, 'seguir']]);
 });
